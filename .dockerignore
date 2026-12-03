@@ -1,0 +1,12 @@
+# Keep secrets, local data and build leftovers out of the image.
+.env
+.venv/
+.git/
+.claude/
+*.db
+*.db-*
+*.db.*
+simulator-failures/
+__pycache__/
+.pytest_cache/
+.ruff_cache/

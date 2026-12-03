@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}PantryRun{% endblock %}</title>
+  <link rel="stylesheet" href="/static/css/app.css">
+  {% if amplitude_api_key %}
+    {# Amplitude's installation snippet: Unified Script first, then Guides and Surveys. No async:
+       the analytics SDK must load before the engagement SDK. analytics.js adds plugins and inits. #}
+    <script src="https://cdn.amplitude.com/script/{{ amplitude_api_key }}.js"></script>
+    <script src="https://cdn.amplitude.com/script/{{ amplitude_api_key }}.engagement.js"></script>
+    <script src="/static/js/analytics.js" defer
+            data-api-key="{{ amplitude_api_key }}"
+            data-replay-sample-rate="{{ replay_sample_rate }}"></script>
+  {% endif %}
+</head>
+{# data-user-id: the server confirmed this shopper's loyalty ID. data-logged-out: reset analytics identity. #}
+<body data-csrf-token="{{ csrf_token }}"
+      {%- if request.session.get("loyalty_id") %} data-user-id="{{ request.session.get('loyalty_id') }}"{% endif %}
+      {%- if logged_out %} data-logged-out{% endif %}>
+  <header class="site-header">
+    <a class="logo" href="/">PantryRun</a>
+    <form class="header-search" method="get" action="/search">
+      {# amp-unmask: search terms explain drop-off, so Session Replay may show them. #}
+      <input class="amp-unmask" type="search" name="q" placeholder="Search groceries" aria-label="Search groceries">
+    </form>
+    <nav>
+      <a href="/products">Shop</a>
+      <a href="/cart">Cart</a>
+      {% if request.session.get("customer_id") %}
+        <a href="/rewards">My Rewards</a>
+        <form method="post" action="/logout" class="inline">
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <button type="submit" class="link">Log out</button>
+        </form>
+      {% else %}
+        <a href="/login">Log in</a>
+        <a href="/signup">Join PantryRun Perks</a>
+      {% endif %}
+    </nav>
+  </header>
+  <main {% block page_data %}{% endblock %}>
+    {% if flash %}<p class="flash" role="status">{{ flash }}</p>{% endif %}
+    {% block content %}{% endblock %}
+  </main>
+  <footer class="site-footer">PantryRun is a demo store. All products, orders and payments are fake.</footer>
+</body>
+</html>

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}My Rewards · PantryRun{% endblock %}
+{% block content %}
+  <h1>My Rewards</h1>
+  {% if not rewards %}
+    <p>No rewards yet. Place an order and answer our quick survey to earn one.</p>
+  {% else %}
+    <ul class="rewards">
+      {% for discount, description in rewards %}
+        <li>
+          {{ description | capitalize }} ·
+          {# amp-mask: a usable discount code works like a credential. #}
+          code <strong class="amp-mask">{{ discount.code }}</strong> ·
+          {% if discount.redeemed_at %}used{% else %}applies automatically at your next checkout{% endif %}
+        </li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+{% endblock %}

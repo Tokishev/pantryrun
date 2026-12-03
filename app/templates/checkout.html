@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block title %}Checkout · PantryRun{% endblock %}
+{% block page_data -%}
+  data-amp-page="checkout-review" data-amp-props='{{ {"cart_value": subtotal / 100, "item_count": lines | sum(attribute="quantity")} | tojson }}'
+{%- endblock %}
+{% block content %}
+  <h1>Checkout</h1>
+  <ol class="steps"><li class="current">Review</li><li>Delivery</li><li>Payment</li></ol>
+  <table class="lines">
+    <tbody>
+      {% for line in lines %}
+        <tr><td>{{ line.quantity }} × {{ line.product.name }}</td><td>{{ (line.quantity * line.product.price_cents) | money }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p class="total">Subtotal: {{ subtotal | money }}</p>
+  {% if reward %}<p class="flash">Your reward applies to this order: {{ reward }} (−{{ discount_amount | money }}).</p>{% endif %}
+  <a class="button" href="/checkout/delivery">Choose a delivery slot</a>
+{% endblock %}

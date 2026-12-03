@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block title %}Order confirmed · PantryRun{% endblock %}
+{# Order Confirmation Viewed triggers the survey; its properties drive the survey's audience filter. #}
+{% block page_data -%}
+  data-amp-page="order-confirmation" data-amp-props='{{ {"order_id": order.id, "loyalty_member": true, "holdout_group": holdout_group} | tojson }}'
+{%- endblock %}
+{% block content %}
+  <h1>Thanks, your order is in</h1>
+  <p>Order number <strong>{{ order.id }}</strong></p>
+  <dl class="summary">
+    <dt>Delivery</dt><dd>{{ slot.slot_date.strftime("%A %d %B") }}, {{ slot.slot_window }}</dd>
+    {# amp-mask: an address says where someone lives, so Session Replay hides it. #}
+    <dt>To</dt><dd class="amp-mask">{{ order.delivery_address }}</dd>
+    <dt>Subtotal</dt><dd>{{ order.subtotal_cents | money }}</dd>
+    <dt>Delivery fee</dt><dd>{{ order.delivery_fee_cents | money }}</dd>
+    {% if order.discount_cents %}<dt>Discount</dt><dd>−{{ order.discount_cents | money }}</dd>{% endif %}
+    <dt>Total</dt><dd class="total">{{ order.total_cents | money }}</dd>
+  </dl>
+  <table class="lines">
+    <tbody>
+      {% for item in order.items %}
+        <tr><td>{{ item.quantity }} × {{ item.product.name }}</td><td>{{ (item.quantity * item.unit_price_cents) | money }}</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+  <p><a href="/products">Keep shopping</a> · <a href="/rewards">My Rewards</a></p>
+{% endblock %}

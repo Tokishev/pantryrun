@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+{% block title %}{{ heading }} · PantryRun{% endblock %}
+{% block page_data -%}
+  {% if source == "search" and query -%}
+    data-amp-page="search-results" data-amp-props='{{ {"search_term": query, "results_count": products | length} | tojson }}'
+  {%- endif %}
+{%- endblock %}
+{% block content %}
+  <h1>{{ heading }}</h1>
+  {% if source == "search" %}
+    <form method="get" action="/search" class="big-search">
+      <input class="amp-unmask" type="search" name="q" value="{{ query }}" aria-label="Search groceries">
+      <button type="submit">Search</button>
+    </form>
+    {% if query %}<p>{{ products | length }} result{{ "" if products | length == 1 else "s" }}</p>{% endif %}
+    {% if query and not products %}<p>No matches. <a href="/products">Browse everything</a>.</p>{% endif %}
+  {% endif %}
+
+  <ul class="product-grid">
+    {% for product in products %}
+      <li class="product">
+        <h3>{{ product.name }}</h3>
+        <p class="brand">{{ product.brand }} · {{ product.category }}</p>
+        {% if product.is_organic %}<p class="badge">Organic</p>{% endif %}
+        <p class="price">{{ product.price_cents | money }}</p>
+        <form method="post" action="/cart/add" data-amp-form="add-to-cart"
+              data-amp-props='{{ {"product_id": product.id, "category": product.category, "brand": product.brand, "price": product.price_cents / 100, "is_organic": product.is_organic, "source": source} | tojson }}'>
+          <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+          <input type="hidden" name="product_id" value="{{ product.id }}">
+          <input type="hidden" name="next" value="{{ here }}">
+          <button type="submit">Add to cart</button>
+        </form>
+      </li>
+    {% endfor %}
+  </ul>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+  <section class="hero">
+    <h1>Groceries to your door</h1>
+    <form method="get" action="/search" class="big-search">
+      <input class="amp-unmask" type="search" name="q" placeholder="Try &quot;organic&quot; or &quot;salmon&quot;" aria-label="Search groceries" autofocus>
+      <button type="submit">Search</button>
+    </form>
+    <p class="hint">Please don't type personal details into search.</p>
+  </section>
+
+  <h2>Shop by category</h2>
+  <ul class="categories">
+    {% for category in categories %}
+      <li><a href="/products?category={{ category | urlencode }}">{{ category }}</a></li>
+    {% endfor %}
+    <li><a href="/products">Everything</a></li>
+  </ul>
+{% endblock %}

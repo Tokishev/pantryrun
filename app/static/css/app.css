@@ -1,0 +1,81 @@
+/* PantryRun styles: plain CSS, no build step. */
+
+:root {
+  --green: #1f7a4d;
+  --green-dark: #165c39;
+  --ink: #1d2320;
+  --muted: #5f6b65;
+  --line: #dfe5e1;
+  --bg-soft: #f4f7f5;
+  --grey: #c9cfcb;
+  color-scheme: light; /* one light theme, even when the device prefers dark */
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; font: 16px/1.5 system-ui, sans-serif; color: var(--ink); background: #fff; }
+main { max-width: 960px; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+a { color: var(--green); }
+h1 { margin-top: 0; }
+
+.site-header { display: flex; gap: 1rem; align-items: center; padding: 0.75rem 1rem; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.logo { font-weight: 700; font-size: 1.25rem; text-decoration: none; }
+.header-search { flex: 1; min-width: 12rem; }
+.header-search input { width: 100%; }
+nav { display: flex; gap: 1rem; align-items: center; }
+.site-footer { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 2rem 1rem; }
+
+input, button { font: inherit; }
+input[type="text"], input[type="email"], input[type="password"], input[type="search"], input[type="number"] {
+  padding: 0.5rem; border: 1px solid var(--grey); border-radius: 6px;
+}
+input[type="number"] { width: 4.5rem; }
+button, .button {
+  display: inline-block; padding: 0.55rem 1rem; border: 0; border-radius: 6px;
+  background: var(--green); color: #fff; cursor: pointer; text-decoration: none;
+}
+button:hover, .button:hover { background: var(--green-dark); }
+button.link { background: none; color: var(--green); padding: 0; text-decoration: underline; }
+.inline { display: inline; }
+.stack { display: grid; gap: 1rem; max-width: 28rem; }
+.stack label, form label { display: grid; gap: 0.25rem; }
+
+.flash { background: #e6f4ec; padding: 0.6rem 0.9rem; border-radius: 6px; }
+.error { background: #fdecea; padding: 0.6rem 0.9rem; border-radius: 6px; }
+.hint { color: var(--muted); font-size: 0.9rem; }
+
+.hero { background: var(--bg-soft); padding: 2rem; border-radius: 12px; margin-bottom: 2rem; }
+.big-search { display: flex; gap: 0.5rem; max-width: 32rem; }
+.big-search input { flex: 1; }
+.categories { display: flex; flex-wrap: wrap; gap: 0.75rem; list-style: none; padding: 0; }
+.categories a { display: block; padding: 0.75rem 1rem; border: 1px solid var(--line); border-radius: 8px; text-decoration: none; }
+
+.product-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 1rem; list-style: none; padding: 0; }
+.product { border: 1px solid var(--line); border-radius: 10px; padding: 1rem; }
+.product h3 { margin: 0 0 0.25rem; font-size: 1rem; }
+.brand { color: var(--muted); font-size: 0.85rem; margin: 0; }
+.badge { display: inline-block; background: #e6f4ec; color: var(--green-dark); font-size: 0.75rem; padding: 0.1rem 0.5rem; border-radius: 999px; margin: 0.4rem 0 0; }
+.price { font-weight: 700; }
+
+.lines { width: 100%; border-collapse: collapse; margin-bottom: 1rem; }
+.lines td, .lines th { text-align: left; padding: 0.5rem; border-bottom: 1px solid var(--line); }
+.total { font-weight: 700; font-size: 1.1rem; }
+.summary { display: grid; grid-template-columns: max-content 1fr; gap: 0.25rem 1rem; }
+.summary dd { margin: 0; }
+
+.steps { display: flex; gap: 1.5rem; padding: 0; list-style: none; color: var(--muted); }
+.steps .current { color: var(--ink); font-weight: 700; }
+
+/* Delivery slots. The same-day block is deliberately tall: it pushes open slots below the fold. */
+.same-day { background: var(--bg-soft); border-radius: 12px; padding: 1.5rem; margin-bottom: 2rem; }
+.slot-stack { display: grid; gap: 1rem; }
+.slot { background: #fff; color: var(--ink); border: 2px solid var(--green); }
+.slot:hover { background: #e6f4ec; }
+.slot-stack .slot { display: flex; justify-content: space-between; padding: 2.25rem 1.5rem; font-size: 1.2rem; }
+.slot-full, .slot-full:hover { background: #eceeed; color: #9aa29e; border-color: var(--grey); cursor: not-allowed; }
+.slot-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.later-day { margin-bottom: 1.5rem; }
+.fee-note { color: var(--muted); border-top: 1px solid var(--line); padding-top: 1rem; }
+
+.card { border: 1px solid var(--line); border-radius: 8px; padding: 1rem; display: grid; gap: 0.75rem; }
+.rewards { padding-left: 1.2rem; }
+.toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 0.8rem 1.2rem; border-radius: 8px; z-index: 1000; }

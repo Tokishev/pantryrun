@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block title %}Payment · PantryRun{% endblock %}
+{% block content %}
+  <h1>Payment</h1>
+  <ol class="steps"><li>Review</li><li>Delivery</li><li class="current">Payment</li></ol>
+  {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
+
+  <dl class="summary">
+    <dt>Delivery</dt><dd>{{ slot.slot_date.strftime("%A %d %B") }}, {{ slot.slot_window }} · <a href="/checkout/delivery">change</a></dd>
+    <dt>Subtotal</dt><dd>{{ subtotal | money }}</dd>
+    <dt>Delivery fee</dt><dd>{{ delivery_fee | money }}</dd>
+    {% if reward %}<dt>Your reward</dt><dd>−{{ discount_amount | money }} ({{ reward }})</dd>{% endif %}
+    <dt>Total</dt><dd class="total">{{ total | money }}</dd>
+  </dl>
+
+  <form method="post" action="/checkout/place" class="stack">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+    <input type="hidden" name="checkout_token" value="{{ checkout_token }}">
+    <label>Delivery address (use a made-up one)
+      <input type="text" name="delivery_address" required autocomplete="off">
+    </label>
+
+    {# amp-block: Session Replay shows this whole block as a grey box, never the card details. #}
+    <fieldset class="card amp-block">
+      <legend>Card (test card only)</legend>
+      <label>Card number <input type="text" name="card_number" inputmode="numeric" required autocomplete="off" placeholder="4242 4242 4242 4242"></label>
+      <label>Expiry <input type="text" name="card_expiry" required autocomplete="off" placeholder="12/30"></label>
+      <label>CVC <input type="text" name="card_cvc" required autocomplete="off" placeholder="123"></label>
+    </fieldset>
+
+    <button type="submit">Place order · {{ total | money }}</button>
+  </form>
+{% endblock %}

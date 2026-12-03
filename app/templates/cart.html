@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block title %}Your cart · PantryRun{% endblock %}
+{% block content %}
+  <h1>Your cart</h1>
+  {% if not lines %}
+    <p>Your cart is empty. <a href="/products">Start shopping</a>.</p>
+  {% else %}
+    <table class="lines">
+      <thead><tr><th>Item</th><th>Price</th><th>Quantity</th><th>Total</th></tr></thead>
+      <tbody>
+        {% for line in lines %}
+          <tr>
+            <td>{{ line.product.name }}</td>
+            <td>{{ line.product.price_cents | money }}</td>
+            <td>
+              <form method="post" action="/cart/update" class="inline">
+                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+                <input type="hidden" name="product_id" value="{{ line.product_id }}">
+                <input type="number" name="quantity" value="{{ line.quantity }}" min="0" max="99" aria-label="Quantity">
+                <button type="submit" class="link">Update</button>
+              </form>
+            </td>
+            <td>{{ (line.quantity * line.product.price_cents) | money }}</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    <p class="total">Subtotal: {{ subtotal | money }}</p>
+    <a class="button" href="/checkout">Checkout</a>
+  {% endif %}
+{% endblock %}

@@ -36,9 +36,17 @@ First run, 3 December 2026 (`--shoppers 60 --seed 7`): all 60 finished without e
 
 Dashboard chart 1: the funnel from Product Searched to Order Completed, 1-hour window, counted per user.
 
-**TO FILL:** step-by-step conversion from Amplitude, and a link to the chart.
+From Amplitude, 3 December 2026 (this includes a few manual test sessions as well as the simulated run):
 
-Expected: the biggest drop is Checkout Started → Delivery Slot Selected (about 15 of 48 in the first run).
+| Step | Shoppers | Converted from the previous step |
+| --- | --- | --- |
+| Product Searched | 71 | |
+| Cart Item Added | 69 | 97% |
+| Checkout Started | 55 | 80% |
+| Delivery Slot Selected | 37 | **67%: the biggest drop** |
+| Order Completed | 37 | 100% |
+
+18 of the 55 shoppers who started checkout (33%) left at the delivery slot step. **TO FILL:** link to the saved chart once the dashboard exists.
 
 Dashboard chart 2: the same funnel broken down by `is_same_day`.
 
@@ -48,15 +56,11 @@ Dashboard chart 2: the same funnel broken down by `is_same_day`.
 
 From the slot step of the funnel, open replays of shoppers who dropped there.
 
-**TO FILL:** link to the replay used, and what it shows, in your own words.
+Replay: [shopper pr_674f1ab10c6f, 3 Dec 2026](https://app.amplitude.com/analytics/morning-waterfall-820600/session-replay/project/922127/search/replay?sessionReplayId=773f5fd8-c6e2-426e-bff8-37f3db4f9b45%2F1796333211329). The full write-up is in [SESSION_REPLAY.md](SESSION_REPLAY.md#investigation-the-delivery-slot-drop-off).
 
-What the planted flaw should produce:
+In short: the shopper browses anonymously, joins PantryRun Perks at checkout (one session, one profile: the server's `Loyalty Account Created` sits in the same replay), reaches the delivery page, taps the greyed same-day slots five times in under three seconds, and leaves without choosing a slot. The open slots and the delivery fee were below the fold.
 
-- The shopper lands on the delivery page and sees four large "Same-day delivery · Today" slots, all greyed out and marked Full.
-- They tap the full slots several times; nothing happens.
-- They scroll down, past the next open slots, to the $7.99 delivery fee note at the bottom, and leave.
-
-Privacy check while watching: card fields appear as grey blocks, the delivery address and reward codes are masked, and search terms are visible.
+Privacy, as seen in the replay: the sign-up email and password record only as `****`.
 
 ## 3. Does the reward bring members back?
 
@@ -72,10 +76,8 @@ The holdout group is 10% of members, only a handful of people with simulated tra
 
 ## Recommendation
 
-Proposed, to confirm against the replay:
+Confirmed by the replay:
 
 1. Show the next available slot first, and hide or collapse same-day when it's fully booked.
 2. Show the delivery fee in the cart, before checkout, instead of at the bottom of the slot page.
 3. Alert on the Checkout Started → Delivery Slot Selected conversion, so a regression is caught early.
-
-**TO FILL:** anything the replay showed that changes these.

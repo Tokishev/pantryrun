@@ -1,0 +1,70 @@
+"""What the server gives analytics.js: script tags, identity flags and event data on pages.
+
+The JavaScript itself runs in a real browser; these tests check the HTML it depends on.
+"""
+
+import json
+import re
+from datetime import date
+
+import pytest
+
+from app.templating import templates
+from scripts.seed import seed
+from tests.helpers import csrf_from, sign_up
+
+TEST_KEY = "test0000000000000000000000000000"
+
+
+@pytest.fixture
+def with_key(monkeypatch):
+    monkeypatch.setitem(templates.env.globals, "amplitude_api_key", TEST_KEY)
+
+
+def amp_props(html: str, marker: str) -> dict:
+    """Read the JSON in data-amp-props on the element that carries `marker`."""
+    match = re.search(marker + r"""[^>]*data-amp-props='([^']*)'""", html)
+    return json.loads(match.group(1).replace("&#34;", '"'))
+
+
+def test_no_amplitude_scripts_without_a_key(client):
+    assert "cdn.amplitude.com" not in client.get("/").text
+
+
+def test_scripts_load_in_order_without_async(client, with_key):
+    html = client.get("/").text
+    unified = html.index(f"https://cdn.amplitude.com/script/{TEST_KEY}.js")
+    engagement = html.index(f"https://cdn.amplitude.com/script/{TEST_KEY}.engagement.js")
+    ours = html.index("/static/js/analytics.js")
+    assert unified < engagement < ours
+    assert "async" not in html
+
+
+def test_logged_out_flag_appears_once_after_logout(client):
+    sign_up(client, "flag@example.test")
+    # The client follows the logout redirect, like a browser: the page it lands on has the flag.
+    landing = client.post("/logout", data={"csrf_token": csrf_from(client.get("/").text)})
+
+    assert "data-logged-out" in landing.text
+    assert "data-logged-out" not in client.get("/").text
+
+
+def test_search_page_carries_product_searched_data(client, session):
+    seed(session, date.today())
+    html = client.get("/search", params={"q": "tofu"}).text
+
+    assert 'data-amp-page="search-results"' in html
+    assert amp_props(html, 'data-amp-page="search-results"') == {
+        "search_term": "tofu",
+        "results_count": 1,
+    }
+
+
+def test_add_to_cart_form_carries_product_data(client, session):
+    seed(session, date.today())
+    html = client.get("/search", params={"q": "tofu"}).text
+
+    props = amp_props(html, 'data-amp-form="add-to-cart"')
+    assert props["brand"] == "Sprout Kitchen"
+    assert props["price"] == 2.99
+    assert props["source"] == "search"

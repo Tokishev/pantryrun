@@ -1,0 +1,81 @@
+# Investigation: where do shoppers drop off, and does the reward bring them back?
+
+> **Status: draft.** Sections marked **TO FILL** need numbers, links and observations from Amplitude. Everything else describes how the data was produced and what to look for.
+
+All traffic is simulated (see [Data](#data)). The delivery-slot problem was planted on purpose to demonstrate the method: finding a drop-off in a funnel, then explaining it with Session Replay. The numbers illustrate the method, not real shopper behaviour.
+
+## The question
+
+Where in the journey from search to order do shoppers drop off, and does the post-checkout survey reward bring members back for a second order?
+
+## Data
+
+`scripts/simulate_shoppers.py` drives real headless Chromium sessions through the running app, so every session has real browser events and a real replay. Each shopper uses a fresh browser context, an `@example.test` email, a made-up address and the test card.
+
+| Persona | Share | Behaviour |
+| --- | --- | --- |
+| Organic regular | 20% | Searches "organic", buys produce, completes; answers the survey and returns with the reward |
+| Butcher counter | 20% | Buys meat and seafood, completes; answers the survey and sometimes redeems |
+| Slot-frustrated | 25% | Reaches the delivery-slot page, taps the full same-day slots several times, scrolls to the fee, leaves |
+| Browser only | 20% | Searches and adds to cart, never signs up |
+| Family stock-up | 15% | Large PantryRun Essentials baskets (20+ units), completes |
+
+First run, 3 December 2026 (`--shoppers 60 --seed 7`): all 60 finished without errors. The survey wasn't built yet, so nobody claimed a reward in that run.
+
+| Step | Shoppers in the run |
+| --- | --- |
+| Product Searched | 60 |
+| Cart Item Added | 60 |
+| Checkout Started | 48 (the 12 browse-only shoppers never check out) |
+| Delivery Slot Selected | 33 |
+| Order Completed | 33 |
+
+**TO FILL:** dates and sizes of later runs, and whether the survey was live for them.
+
+## 1. Where shoppers drop off
+
+Dashboard chart 1: the funnel from Product Searched to Order Completed, 1-hour window, counted per user.
+
+**TO FILL:** step-by-step conversion from Amplitude, and a link to the chart.
+
+Expected: the biggest drop is Checkout Started → Delivery Slot Selected (about 15 of 48 in the first run).
+
+Dashboard chart 2: the same funnel broken down by `is_same_day`.
+
+**TO FILL:** what the breakdown shows.
+
+## 2. Why: the Session Replay
+
+From the slot step of the funnel, open replays of shoppers who dropped there.
+
+**TO FILL:** link to the replay used, and what it shows, in your own words.
+
+What the planted flaw should produce:
+
+- The shopper lands on the delivery page and sees four large "Same-day delivery · Today" slots, all greyed out and marked Full.
+- They tap the full slots several times; nothing happens.
+- They scroll down, past the next open slots, to the $7.99 delivery fee note at the bottom, and leave.
+
+Privacy check while watching: card fields appear as grey blocks, the delivery address and reward codes are masked, and search terms are visible.
+
+## 3. Does the reward bring members back?
+
+| Question | Chart | Result |
+| --- | --- | --- |
+| How many answered the survey? | Survey Submitted, uniques; response rate = answered / shown | **TO FILL** |
+| How many rewards were issued and used? | Discount Issued vs Discount Redeemed, uniques | **TO FILL** |
+| Does the reward loop complete? | Funnel: Order Completed → Survey Submitted → Discount Issued → Discount Redeemed, 30-day window | **TO FILL** |
+| Does it lift second orders? | Retention: Order Completed → Order Completed, 30 days, by `holdout_group` | **TO FILL** |
+| What do members say they want vs what they buy? | Survey Submitted by Survey Response, against Order Completed by `segments` | **TO FILL** |
+
+The holdout group is 10% of members, only a handful of people with simulated traffic, so any difference is an illustration of the method, not a result.
+
+## Recommendation
+
+Proposed, to confirm against the replay:
+
+1. Show the next available slot first, and hide or collapse same-day when it's fully booked.
+2. Show the delivery fee in the cart, before checkout, instead of at the bottom of the slot page.
+3. Alert on the Checkout Started → Delivery Slot Selected conversion, so a regression is caught early.
+
+**TO FILL:** anything the replay showed that changes these.

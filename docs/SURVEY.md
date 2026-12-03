@@ -48,10 +48,8 @@ All from events PantryRun already tracks, counted per user.
 
 With simulated traffic the holdout is only a handful of people, so any difference illustrates the method; it isn't a result.
 
-## Status and what's left in the Amplitude UI
+## Status
 
-Created through Amplitude's API as an **unpublished draft**. The content, trigger, filters, page and frequency are set. Three things can only be done in the UI:
+**Published on 3 December 2026.** The content, trigger, filters, page and frequency were set through Amplitude's API. The "Run callback `claim_reward`" action and publishing were done in the Amplitude UI, because the API can't do either.
 
-1. **Set the "Claim my reward" button's action to Run callback, named exactly `claim_reward`.** The API can't create callback buttons, so the draft has a "complete" action as a placeholder.
-2. **Check the trigger filters.** `loyalty_member` and `holdout_group` are sent as JSON booleans and the filters compare to `true` / `false`. Confirm the UI shows them as expected, and test before publishing (test mode or the Guides and Surveys debugger).
-3. **Publish.**
+Verified end to end on the local app: after an order, the survey appeared about 3 seconds after the confirmation page loaded. Answering it recorded `[Guides-Surveys] Survey Submitted` with the answer in `[Guides-Surveys] Survey Response String`. "Claim my reward" ran the callback, and the app showed the reward toast.

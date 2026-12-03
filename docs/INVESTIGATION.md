@@ -56,10 +56,10 @@ Dashboard chart 2: the same funnel broken down by `is_same_day` on the slot step
 | --- | --- |
 | 1. Search to order funnel | Built |
 | 2. Drop-off by delivery option | Built |
-| 3. Survey → redemption funnel | Waits for survey responses: Amplitude only charts events that have been tracked |
+| 3. Survey → redemption funnel | Built after the survey went live: 38 ordered → 1 answered the survey so far |
 | 4. Repeat orders by `holdout_group` | Built. So far 34 members outside the holdout and 4 in it, and no second orders yet, because all orders are from one day. |
 | 5. Segment mix | Built, from `Segments Updated`. The segment Identify is sent just after `Order Completed`, so the order event itself doesn't carry the segment. Organic buyers 15, store-brand 11, family stockers 10, plant-based 10. |
-| 6. Survey answers | Waits for survey responses |
+| 6. Survey answers | Built, from `[Guides-Surveys] Survey Response String`. The survey's hidden `order_id` field also shows up as numeric values; ignore those bars. |
 
 ## 2. Why: the Session Replay
 

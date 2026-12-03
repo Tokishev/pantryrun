@@ -196,6 +196,22 @@ def test_claim_api_needs_the_csrf_header(client):
     assert client.post("/api/rewards/claim").status_code == 403
 
 
+def test_claim_api_reports_a_used_reward(client, session):
+    seed(session, date.today())
+    sign_up(client, "used@example.test")
+    headers = {"X-CSRF-Token": csrf_from(client.get("/").text)}
+    first = client.post("/api/rewards/claim", headers=headers).json()
+    assert first["used"] is False
+
+    discount = session.scalar(select(Discount).where(Discount.code == first["code"]))
+    discount.redeemed_at = utcnow()
+    session.commit()
+
+    again = client.post("/api/rewards/claim", headers=headers).json()
+    assert again["code"] == first["code"]  # still one reward per 30 days
+    assert again["used"] is True  # analytics.js shows "already used" instead of the code
+
+
 def test_claim_api_returns_the_same_reward_twice(client, session):
     seed(session, date.today())
     sign_up(client, "api@example.test")

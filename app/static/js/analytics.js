@@ -150,9 +150,17 @@
         return response.ok ? response.json() : Promise.reject(response.status);
       })
       .then(function (reward) {
-        showToast(
-          `Your reward is ready: ${reward.description} on your next order. Code: ${reward.code}`,
-        );
+        // One reward per member per 30 days: a repeat claim returns the same reward,
+        // which may already have been used on an order.
+        if (reward.used) {
+          showToast(
+            "You've already used this month's reward. You can earn a new one 30 days after it was issued.",
+          );
+        } else {
+          showToast(
+            `Your reward is ready: ${reward.description} on your next order. Code: ${reward.code}`,
+          );
+        }
       })
       .catch(function () {
         showToast("We couldn't add your reward. Please try again later.");

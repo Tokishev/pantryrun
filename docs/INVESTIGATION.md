@@ -46,11 +46,20 @@ From Amplitude, 3 December 2026 (this includes a few manual test sessions as wel
 | Delivery Slot Selected | 37 | **67%: the biggest drop** |
 | Order Completed | 37 | 100% |
 
-18 of the 55 shoppers who started checkout (33%) left at the delivery slot step. **TO FILL:** link to the saved chart once the dashboard exists.
+18 of the 55 shoppers who started checkout (33%) left at the delivery slot step.
 
-Dashboard chart 2: the same funnel broken down by `is_same_day`.
+Dashboard: [PantryRun: Where do shoppers drop off, and does the reward bring them back?](https://app.amplitude.com/analytics/morning-waterfall-820600/dashboard/a1mzz870)
 
-**TO FILL:** what the breakdown shows.
+Dashboard chart 2: the same funnel broken down by `is_same_day` on the slot step. All 37 shoppers who chose a slot chose a later day (`is_same_day` false); none could choose same day, because every same-day slot was full. The 18 shown as "Did Not Reach Step" are the shoppers lost at the slot page.
+
+| Dashboard chart | Status |
+| --- | --- |
+| 1. Search to order funnel | Built |
+| 2. Drop-off by delivery option | Built |
+| 3. Survey → redemption funnel | Waits for survey responses: Amplitude only charts events that have been tracked |
+| 4. Repeat orders by `holdout_group` | Built. So far 34 members outside the holdout and 4 in it, and no second orders yet, because all orders are from one day. |
+| 5. Segment mix | Built, from `Segments Updated`. The segment Identify is sent just after `Order Completed`, so the order event itself doesn't carry the segment. Organic buyers 15, store-brand 11, family stockers 10, plant-based 10. |
+| 6. Survey answers | Waits for survey responses |
 
 ## 2. Why: the Session Replay
 

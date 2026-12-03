@@ -70,7 +70,7 @@ User properties, all set from the server: `loyalty_member`, `holdout_group`, `si
 
 ## Links
 
-- Dashboard: _to add_
+- Dashboard: [PantryRun: Where do shoppers drop off, and does the reward bring them back?](https://app.amplitude.com/analytics/morning-waterfall-820600/dashboard/a1mzz870)
 - Survey: [PantryRun: post-checkout reward survey](https://app.amplitude.com/guides-surveys/morning-waterfall-820600/surveys/922127/114262): targeting, reasoning and measurement in [docs/SURVEY.md](docs/SURVEY.md)
 - Session replay used in the investigation: [delivery-slot drop-off](https://app.amplitude.com/analytics/morning-waterfall-820600/session-replay/project/922127/search/replay?sessionReplayId=773f5fd8-c6e2-426e-bff8-37f3db4f9b45%2F1796333211329): setup, privacy choices, sample rate and findings in [docs/SESSION_REPLAY.md](docs/SESSION_REPLAY.md)
 - Investigation write-up: [docs/INVESTIGATION.md](docs/INVESTIGATION.md)

@@ -8,7 +8,7 @@ from datetime import UTC, date, datetime
 from sqlalchemy import JSON, BigInteger, ForeignKey, String, UniqueConstraint
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
-# Catalog categories. The segment rules in phase 6 refer to these by name.
+# Catalog categories. The segment rules in services/segments.py refer to these by name.
 PRODUCE = "Produce"
 MEAT_SEAFOOD = "Meat and Seafood"
 PLANT_PROTEIN = "Plant Protein"

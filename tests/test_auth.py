@@ -112,7 +112,7 @@ def test_redirects_stay_on_our_site():
 
 
 def test_no_email_in_any_analytics_payload(client, session):
-    """Guard for phase 5, when sign-up and login start writing outbox rows."""
+    """Sign-up and login write outbox rows; none of them may carry the email."""
     sign_up(client, EMAIL)
     client.cookies.clear()
     log_in(client, EMAIL, PASSWORD)

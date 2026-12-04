@@ -1,0 +1,128 @@
+{
+  "_note": "Exported from Amplitude (project 922127) on 2026-12-03. Charts are in the typed form the Amplitude MCP returns (query_amplitude_data accepts it to rebuild a chart); chart 2 uses a funnel breakdown on one step, which the typed form doesn't model, so it is the raw definition. Owner emails are removed.",
+  "dashboard": {
+    "id": "a1mzz870",
+    "name": "PantryRun: Where do shoppers drop off, and does the reward bring them back?",
+    "description": "PantryRun's product question in one view: where shoppers leave the search-to-order journey, why (Session Replay), and whether the post-checkout survey reward brings members back for a second order. All traffic is simulated; the delivery-slot problem was planted to demonstrate the method.",
+    "layout": [
+      { "row": 1, "left": "intro text (see docs/INVESTIGATION.md)", "right": null },
+      { "row": 2, "left": "2oqdm2q4", "right": "yy6qwjbw" },
+      { "row": 3, "left": "8havrhpw", "right": "s50f0ymd" },
+      { "row": 4, "left": "l30kyvai", "right": "y6ztvnvy" }
+    ]
+  },
+  "charts": [
+    {
+      "id": "2oqdm2q4",
+      "chart": {
+        "kind": "funnel",
+        "name": "1. Search to order: where shoppers drop off",
+        "steps": [
+          { "event": "Product Searched" },
+          { "event": "Cart Item Added" },
+          { "event": "Checkout Started" },
+          { "event": "Delivery Slot Selected" },
+          { "event": "Order Completed" }
+        ],
+        "mode": "ordered",
+        "conversion_window": { "value": 1, "unit": "hour" },
+        "measured_as": { "as_": "conversion" },
+        "count_unique_by": "User",
+        "date_range": { "relative": "Last 30 Days" },
+        "interval": "day",
+        "vis": "bar"
+      }
+    },
+    {
+      "id": "yy6qwjbw",
+      "raw_definition": {
+        "type": "funnels",
+        "name": "2. Drop-off by delivery option (is_same_day)",
+        "description": "Same funnel, broken down by is_same_day on the Delivery Slot Selected step. 'Did Not Reach Step' are the shoppers lost at the slot page.",
+        "params": {
+          "mode": "ordered",
+          "range": "Last 30 Days",
+          "events": [
+            { "event_type": "Product Searched", "filters": [], "group_by": [] },
+            { "event_type": "Cart Item Added", "filters": [], "group_by": [] },
+            { "event_type": "Checkout Started", "filters": [], "group_by": [] },
+            { "event_type": "Delivery Slot Selected", "filters": [], "group_by": [] },
+            { "event_type": "Order Completed", "filters": [], "group_by": [] }
+          ],
+          "byProp": { "type": "event", "value": "is_same_day", "group_type": "User" },
+          "byPropIndex": 3,
+          "metric": "CONVERSION",
+          "countGroup": "User",
+          "conversionSeconds": 3600,
+          "segments": [{ "name": "All Users", "conditions": [] }]
+        }
+      }
+    },
+    {
+      "id": "8havrhpw",
+      "chart": {
+        "kind": "funnel",
+        "name": "3. Survey to redemption: does the reward loop complete?",
+        "steps": [
+          { "event": "Order Completed" },
+          { "event": "[Guides-Surveys] Survey Submitted" },
+          { "event": "Discount Issued" },
+          { "event": "Discount Redeemed" }
+        ],
+        "mode": "ordered",
+        "conversion_window": { "value": 30, "unit": "day" },
+        "measured_as": { "as_": "conversion" },
+        "count_unique_by": "User",
+        "date_range": { "relative": "Last 30 Days" },
+        "interval": "day",
+        "vis": "bar"
+      }
+    },
+    {
+      "id": "l30kyvai",
+      "chart": {
+        "kind": "retention",
+        "name": "4. Repeat orders: survey shown vs holdout",
+        "start_event": { "event": "Order Completed" },
+        "return_events": [{ "event": "Order Completed" }],
+        "retention_method": "rolling",
+        "measured_as": "retention",
+        "count_unique_by": "User",
+        "group_by": [{ "property": "gp:holdout_group", "scope": "user" }],
+        "date_range": { "relative": "Last 30 Days" },
+        "interval": "day"
+      }
+    },
+    {
+      "id": "s50f0ymd",
+      "chart": {
+        "kind": "segmentation",
+        "name": "5. Segment mix: who our loyalty base is",
+        "events": [{ "event": "Segments Updated", "group_by": [{ "property": "segments", "scope": "event" }] }],
+        "measured_as": { "as_": "unique_users" },
+        "count_unique_by": "User",
+        "date_range": { "relative": "Last 30 Days" },
+        "interval": "day",
+        "vis": "bar"
+      }
+    },
+    {
+      "id": "y6ztvnvy",
+      "chart": {
+        "kind": "segmentation",
+        "name": "6. Survey answers: what members say they want",
+        "events": [
+          {
+            "event": "[Guides-Surveys] Survey Submitted",
+            "group_by": [{ "property": "[Guides-Surveys] Survey Response String", "scope": "event" }]
+          }
+        ],
+        "measured_as": { "as_": "unique_users" },
+        "count_unique_by": "User",
+        "date_range": { "relative": "Last 30 Days" },
+        "interval": "day",
+        "vis": "bar"
+      }
+    }
+  ]
+}

@@ -53,3 +53,5 @@ With simulated traffic the holdout is only a handful of people, so any differenc
 **Published on 3 December 2026.** The content, trigger, filters, page and frequency were set through Amplitude's API. The "Run callback `claim_reward`" action and publishing were done in the Amplitude UI, because the API can't do either.
 
 Verified end to end on the local app: after an order, the survey appeared about 3 seconds after the confirmation page loaded. Answering it recorded `[Guides-Surveys] Survey Submitted` with the answer in `[Guides-Surveys] Survey Response String`. "Claim my reward" ran the callback, and the app showed the reward toast.
+
+The full definition is exported in [amplitude/survey.json](amplitude/survey.json).

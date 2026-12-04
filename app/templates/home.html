@@ -6,14 +6,14 @@
       <input class="amp-unmask" type="search" name="q" placeholder="Try &quot;organic&quot; or &quot;salmon&quot;" aria-label="Search groceries" autofocus>
       <button type="submit">Search</button>
     </form>
-    <p class="hint">Please don't type personal details into search.</p>
+    <p class="hint">Fresh produce, pantry staples and member rewards. Please don't type personal details into search.</p>
   </section>
 
   <h2>Shop by category</h2>
   <ul class="categories">
     {% for category in categories %}
-      <li><a href="/products?category={{ category | urlencode }}">{{ category }}</a></li>
+      <li><a href="/products?category={{ category | urlencode }}"><span class="icon" aria-hidden="true">{{ category_icons[category] }}</span>{{ category }}</a></li>
     {% endfor %}
-    <li><a href="/products">Everything</a></li>
+    <li><a href="/products"><span class="icon" aria-hidden="true">🧺</span>Everything</a></li>
   </ul>
 {% endblock %}

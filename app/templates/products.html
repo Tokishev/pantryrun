@@ -21,6 +21,7 @@
   <ul class="product-grid">
     {% for product in products %}
       <li class="product">
+        <div class="tile" aria-hidden="true">{{ category_icons.get(product.category, "🛒") }}</div>
         <h3>{{ product.name }}</h3>
         <p class="brand">{{ product.brand }} · {{ product.category }}</p>
         {% if product.is_organic %}<p class="badge">Organic</p>{% endif %}

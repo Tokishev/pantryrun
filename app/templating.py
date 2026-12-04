@@ -18,6 +18,14 @@ def money(cents: int) -> str:
 
 
 templates.env.filters["money"] = money
+# A picture for each category, used on the home page and product cards (no image files needed).
+templates.env.globals["category_icons"] = {
+    "Produce": "🥬",
+    "Meat and Seafood": "🐟",
+    "Plant Protein": "🫘",
+    "Pantry": "🥫",
+    "Bakery": "🥖",
+}
 # base.html loads Amplitude only when a key is set, so tests and key-less dev runs send nothing.
 templates.env.globals["amplitude_api_key"] = settings.amplitude_api_key
 templates.env.globals["replay_sample_rate"] = settings.replay_sample_rate

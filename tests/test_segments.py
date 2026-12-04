@@ -248,7 +248,7 @@ def test_segments_expire_after_30_days(session):
     ] == [ORGANIC_BUYER]
 
 
-def test_checkout_refreshes_segments_in_the_background(client, session):
+def test_checkout_scores_segments_in_the_order_transaction(client, session):
     seed(session, date.today())
     sign_up(client, "checkout-segments@example.test")
     tempeh = session.scalar(select(Product).where(Product.name == "Organic Tempeh"))
@@ -275,4 +275,4 @@ def test_checkout_refreshes_segments_in_the_background(client, session):
     session.expire_all()
     names = {row.segment for row in session.scalars(select(CustomerSegment))}
     assert names == {ORGANIC_BUYER, PLANT_BASED}
-    assert outbox_types(session)[-3:] == ["Order Completed", "$identify", "Segments Updated"]
+    assert outbox_types(session)[-3:] == ["$identify", "Order Completed", "Segments Updated"]

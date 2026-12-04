@@ -17,6 +17,7 @@ from app.analytics.outbox import enqueue
 from app.models import CartItem, Customer, DeliverySlot, Discount, Order, OrderItem, utcnow
 from app.services.cart import cart_lines, subtotal_cents
 from app.services.discounts import active_discount, discount_cents
+from app.services.segments import score_segments
 
 FREE_DELIVERY_FROM_CENTS = 5000  # $50
 DELIVERY_FEE_CENTS = 799  # $7.99
@@ -67,11 +68,11 @@ def place_order(
     delivery_address: str,
     today: date,
     amp: AmpIds,
-) -> tuple[Order, bool]:
-    """Returns (order, created). created is False when the token already had an order."""
+) -> Order:
+    """Returns the new order, or the existing one if this checkout token was already used."""
     existing = find_order(db, checkout_token)
     if existing is not None:
-        return existing, False
+        return existing
 
     lines = cart_lines(db, cart_id)
     if not lines:
@@ -113,14 +114,20 @@ def place_order(
 
     try:
         db.flush()  # assigns order.id, which the events' insert_ids need
-        # The order, its items, the slot booking, the redeemed reward and their events
-        # all commit together.
+        # Re-score the member's segments including this order. The Identify goes first, so
+        # Order Completed already carries the up-to-date segments in Amplitude.
+        segments = score_segments(db, customer, amp, utcnow(), after_order=True)
+        # The order, its items, the slot booking, the redeemed reward, the new segments and
+        # all their events commit together.
+        enqueue(db, segments.profile)
         enqueue(db, events.order_completed(order, customer, amp, is_first_order))
         if price.discount:
             enqueue(db, events.discount_redeemed(price.discount, order, customer, amp))
+        if segments.change is not None:
+            enqueue(db, segments.change)
         db.commit()
     except IntegrityError:
         # Two requests raced with the same token and the other one won: return its order.
         db.rollback()
-        return find_order(db, checkout_token), False
-    return order, True
+        return find_order(db, checkout_token)
+    return order

@@ -1,15 +1,16 @@
 """Loyalty segments: who a customer is, from their last 30 days of orders.
 
 compute_segments() and top_affinity() are pure functions: plain data in, answers out, no
-database or network. refresh_segments() is the part that reads orders, stores the result and
-enqueues the analytics events. The rules are documented in docs/SEGMENTS.md.
+database or network. score_segments() reads orders, stores the result and builds the analytics
+events; place_order() calls it in the order's own transaction, and the nightly job calls
+refresh_segments(). The rules are documented in docs/SEGMENTS.md.
 """
 
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from sqlalchemy import select
-from sqlalchemy.orm import Session, selectinload, sessionmaker
+from sqlalchemy.orm import Session, selectinload
 
 from app.analytics import events
 from app.analytics.context import AmpIds
@@ -18,11 +19,11 @@ from app.models import (
     MEAT_SEAFOOD,
     PLANT_PROTEIN,
     STORE_BRAND,
+    AnalyticsOutbox,
     Customer,
     CustomerSegment,
     Order,
     OrderItem,
-    utcnow,
 )
 
 WINDOW = timedelta(days=30)
@@ -142,13 +143,27 @@ def recent_orders(db: Session, customer_id: int, now: datetime) -> list[PlacedOr
     ]
 
 
-def refresh_segments(
-    db: Session, customer: Customer, amp: AmpIds, now: datetime, after_order: bool
-) -> bool:
-    """Re-score one customer. Stores the segments and enqueues analytics in one transaction.
+@dataclass(frozen=True)
+class SegmentUpdate:
+    """The result of re-scoring one customer: the events to send, not yet enqueued."""
 
-    Sends an Identify when the segments changed, or after an order (orders_30d changed).
-    Sends Segments Updated only when the segments changed. Returns whether they changed.
+    profile: AnalyticsOutbox | None  # Identify: segments, top_affinity, orders_30d
+    change: AnalyticsOutbox | None  # Segments Updated, only when membership changed
+
+    @property
+    def changed(self) -> bool:
+        return self.change is not None
+
+
+def score_segments(
+    db: Session, customer: Customer, amp: AmpIds, now: datetime, after_order: bool
+) -> SegmentUpdate:
+    """Re-score one customer in the caller's transaction. Doesn't commit or enqueue, so the
+    caller decides the order of events (place_order() puts the Identify before Order Completed,
+    so the order event already carries the member's up-to-date segments).
+
+    An Identify is built when the segments changed or after an order (orders_30d changed).
+    Segments Updated is built only when the segments changed.
     """
     orders = recent_orders(db, customer.id, now)
     new = compute_segments(orders)
@@ -162,32 +177,30 @@ def refresh_segments(
             db.delete(old_rows[name])
         for name in new - old:
             db.add(CustomerSegment(customer_id=customer.id, segment=name, computed_at=now))
-    # Identify first, so the Segments Updated event already carries the new user properties.
+
+    profile = None
     if changed or after_order:
-        enqueue(
-            db,
-            events.segment_profile(
-                customer,
-                amp,
-                segments=new,
-                top_affinity=top_affinity(orders, new),
-                orders_30d=len(orders),
-            ),
+        profile = events.segment_profile(
+            customer,
+            amp,
+            segments=new,
+            top_affinity=top_affinity(orders, new),
+            orders_30d=len(orders),
         )
+    change = None
     if changed:
-        enqueue(
-            db,
-            events.segments_updated(
-                customer, amp, segments=new, added=new - old, removed=old - new
-            ),
+        change = events.segments_updated(
+            customer, amp, segments=new, added=new - old, removed=old - new
         )
+    return SegmentUpdate(profile=profile, change=change)
+
+
+def refresh_segments(
+    db: Session, customer: Customer, amp: AmpIds, now: datetime, after_order: bool
+) -> bool:
+    """Re-score one customer and commit (used by the nightly job). Returns whether the
+    segments changed."""
+    update = score_segments(db, customer, amp, now, after_order)
+    enqueue(db, *[row for row in (update.profile, update.change) if row is not None])
     db.commit()
-    return changed
-
-
-def refresh_after_order(session_factory: sessionmaker, customer_id: int, amp: AmpIds) -> None:
-    """Background task run after checkout responds, so the shopper never waits on it."""
-    with session_factory() as db:
-        customer = db.get(Customer, customer_id)
-        if customer is not None:
-            refresh_segments(db, customer, amp, utcnow(), after_order=True)
+    return update.changed

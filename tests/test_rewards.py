@@ -48,7 +48,7 @@ def fill_cart(session, cart_id, *names_and_quantities):
 def buy(session, customer, cart_id, token):
     tomorrow = date.today() + timedelta(days=1)
     slot = session.scalar(select(DeliverySlot).where(DeliverySlot.slot_date == tomorrow))
-    order, _ = place_order(
+    order = place_order(
         session,
         customer=customer,
         cart_id=cart_id,

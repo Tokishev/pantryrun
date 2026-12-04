@@ -51,10 +51,9 @@ The browser SDK creates a device ID and session ID and tracks `Product Searched`
 ### Placing an order
 
 1. The payment form posts the checkout token (one per cart), the browser IDs and the test card.
-2. `place_order()` returns the existing order if the token was already used. Otherwise, in one transaction, it inserts the order and items, books the slot, empties the cart, redeems any applicable reward, and writes `Order Completed` (plus `Discount Redeemed` when a reward was used).
+2. `place_order()` returns the existing order if the token was already used. Otherwise, in one transaction, it inserts the order and items, books the slot, empties the cart, redeems any applicable reward, re-scores the customer's segments, and writes the outbox rows in this order: an Identify (segments, `top_affinity`, `orders_30d`), `Order Completed`, `Discount Redeemed` when a reward was used, and `Segments Updated` when the segments changed. The Identify goes first so `Order Completed` already carries the up-to-date segments in Amplitude.
 3. The response redirects to the confirmation page (post, redirect, get), so a refresh can't resubmit.
-4. A FastAPI background task re-scores the customer's segments after the response is sent, and enqueues an Identify and, if the segments changed, `Segments Updated`.
-5. The confirmation page tracks `Order Confirmation Viewed` in the browser, which is what the survey listens for.
+4. The confirmation page tracks `Order Confirmation Viewed` in the browser, which is what the survey listens for.
 
 ### Claiming the survey reward
 

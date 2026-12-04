@@ -33,7 +33,7 @@ For `family_stocker`, only big orders count. Counting every unit would make it t
 
 ## When segments are computed
 
-1. **After each order.** Checkout schedules a background task that runs after the response is sent, so the shopper never waits. It always enqueues an Identify (`orders_30d` just changed) and, if the segments changed, a `Segments Updated` event. The Identify goes first, so the event already carries the new user properties.
+1. **After each order.** `place_order()` re-scores the customer inside the order's own transaction (a few small queries), so the order and the new segments commit together or not at all. It always enqueues an Identify (`orders_30d` just changed) before `Order Completed`, so the order event already carries the new user properties, and a `Segments Updated` event when the segments changed.
 2. **Nightly.** `make segments` (`scripts/recompute_segments.py`) re-scores every member, because the 30-day window means segments expire even when someone stops ordering. It only sends events when a member's segments changed. Schedule it with cron, Windows Task Scheduler or the host's scheduler.
 
 The rules themselves (`compute_segments()` and `top_affinity()`) are pure functions: plain order data in, segment names out, no database or network. That's what makes them easy to test at, above and below each threshold, and easy to move into a warehouse job later.

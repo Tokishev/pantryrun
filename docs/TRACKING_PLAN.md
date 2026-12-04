@@ -1,6 +1,6 @@
 # Tracking plan
 
-Eleven custom events and six user properties: enough to show where shoppers drop off, trigger the post-checkout survey and measure its reward, and nothing more.
+Twelve custom events and six user properties: enough to show where shoppers drop off, trigger the post-checkout survey and measure its reward, and nothing more.
 
 **Naming:** events are Object + past-tense verb in Title Case (`Cart Item Added`); properties are snake_case. Money is in dollars as a number (`3.99`).
 
@@ -14,9 +14,10 @@ Tracked in `app/static/js/analytics.js`. Pages supply properties through `data-a
 
 | Event | Fires when | Properties | Why |
 | --- | --- | --- | --- |
-| Product Searched | A search results page loads with a search term | `search_term`, `results_count` | Funnel step 1; zero-result searches show catalog gaps |
+| Product Searched | A shopper arrives at search results for a term (not on reload, and not when returning to the page after adding to cart) | `search_term`, `results_count` | Funnel step 1 (with Product List Viewed); zero-result searches show catalog gaps |
+| Product List Viewed | A shopper arrives at a category or the full product list (same rule) | `category` (a category name or `all`), `results_count` | Funnel step 1 for shoppers who browse instead of searching |
 | Cart Item Added | An "Add to cart" form is submitted | `product_id`, `category`, `brand`, `price`, `is_organic`, `source` (`search` or `browse`) | Funnel step 2; product affinity |
-| Checkout Started | The checkout review page loads (members only) | `cart_value`, `item_count` | Funnel step 3 |
+| Checkout Started | The Checkout button in the cart is clicked, before the sign-up gate | `cart_value`, `item_count`, `is_member` | Funnel step 3. Firing before the gate means guests who stop at sign-up count as starting checkout, so the cost of requiring an account is visible. |
 | Delivery Slot Selected | An open delivery slot is submitted | `slot_date`, `slot_window`, `is_same_day`, `delivery_fee` | Funnel step 4, where drop-off is expected |
 | Order Confirmation Viewed | The order confirmation page loads | `order_id`, `loyalty_member`, `holdout_group` | The survey's trigger; its properties are the audience filter |
 
@@ -60,4 +61,8 @@ The segment rules are in [SEGMENTS.md](SEGMENTS.md).
 
 ## Funnel
 
-Product Searched → Cart Item Added → Checkout Started → Delivery Slot Selected → Order Completed, in that order, within one hour, counted per user.
+**Main funnel:** (Product Searched **or** Product List Viewed) → Cart Item Added → Checkout Started → Delivery Slot Selected → Order Completed, in that order, within one hour, counted per user.
+
+**Sign-up gate funnel:** Checkout Started where `is_member` is false → Loyalty Account Created → Delivery Slot Selected. This isolates how many guests stop when asked to join, separately from the delivery-slot drop-off.
+
+**Changed after the first simulated run (3 Dec 2026):** `Product Searched` no longer re-fires when a shopper returns to the results after adding to cart, `Product List Viewed` was added, and `Checkout Started` moved from the checkout review page (members only) to the cart's Checkout button. The numbers in [INVESTIGATION.md](INVESTIGATION.md) from that first run use the earlier definitions.

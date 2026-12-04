@@ -60,6 +60,44 @@ def test_search_page_carries_product_searched_data(client, session):
     }
 
 
+def test_category_page_carries_product_list_viewed_data(client, session):
+    seed(session, date.today())
+    html = client.get("/products", params={"category": "Bakery"}).text
+
+    assert amp_props(html, 'data-amp-page="product-list"') == {
+        "category": "Bakery",
+        "results_count": 8,
+    }
+
+
+def test_all_products_page_reports_category_all(client, session):
+    seed(session, date.today())
+    html = client.get("/products").text
+    assert amp_props(html, 'data-amp-page="product-list"')["category"] == "all"
+
+
+def test_cart_checkout_link_carries_checkout_started_data(client, session):
+    seed(session, date.today())
+    page = client.get("/products").text
+    tofu_id = re.search(r'name="product_id" value="(\d+)"', page).group(1)
+    client.post("/cart/add", data={"product_id": tofu_id, "csrf_token": csrf_from(page)})
+
+    props = amp_props(client.get("/cart").text, 'data-amp-click="start-checkout"')
+
+    assert props["item_count"] == 1
+    assert props["is_member"] is False  # a guest: the sign-up gate comes next
+
+
+def test_checkout_review_page_no_longer_fires_checkout_started(client, session):
+    seed(session, date.today())
+    sign_up(client, "review@example.test")
+    page = client.get("/products").text
+    product_id = re.search(r'name="product_id" value="(\d+)"', page).group(1)
+    client.post("/cart/add", data={"product_id": product_id, "csrf_token": csrf_from(page)})
+
+    assert "data-amp-page" not in client.get("/checkout").text
+
+
 def test_add_to_cart_form_carries_product_data(client, session):
     seed(session, date.today())
     html = client.get("/search", params={"q": "tofu"}).text

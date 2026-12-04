@@ -15,12 +15,16 @@
 (function () {
   "use strict";
 
-  // The five browser events. To add one: one line here, plus data-amp-* attributes on the page.
-  // Page events fire when a page with data-amp-page="<key>" loads.
+  // The six browser events. To add one: one line here, plus data-amp-* attributes on the page.
+  // Page events fire when a page with data-amp-page="<key>" is arrived at (see below).
   const PAGE_EVENTS = {
     "search-results": "Product Searched",
-    "checkout-review": "Checkout Started",
+    "product-list": "Product List Viewed",
     "order-confirmation": "Order Confirmation Viewed",
+  };
+  // Click events fire when a link with data-amp-click="<key>" is clicked.
+  const CLICK_EVENTS = {
+    "start-checkout": "Checkout Started",
   };
   // Form events fire when a form with data-amp-form="<key>" is submitted.
   const FORM_EVENTS = {
@@ -109,11 +113,28 @@
     return JSON.parse(element.dataset.ampProps || "{}");
   }
 
-  // Page events.
-  document.querySelectorAll("[data-amp-page]").forEach(function (element) {
-    const eventType = PAGE_EVENTS[element.dataset.ampPage];
+  // Page events fire once per arrival. Adding to cart sends the shopper back to the same
+  // search or list page, and a reload shows it again; neither is a new search or view, so
+  // skip the page event when the page is a reload or comes straight back to itself.
+  const navigation = performance.getEntriesByType("navigation")[0];
+  const isRepeatView =
+    (navigation && navigation.type === "reload") || document.referrer === location.href;
+
+  if (!isRepeatView) {
+    document.querySelectorAll("[data-amp-page]").forEach(function (element) {
+      const eventType = PAGE_EVENTS[element.dataset.ampPage];
+      if (eventType) {
+        amplitude.track(eventType, propsOf(element));
+      }
+    });
+  }
+
+  // Click events: tracked as the link is followed; the pagehide flush below sends them.
+  document.addEventListener("click", function (clickEvent) {
+    const link = clickEvent.target.closest("[data-amp-click]");
+    const eventType = link && CLICK_EVENTS[link.dataset.ampClick];
     if (eventType) {
-      amplitude.track(eventType, propsOf(element));
+      amplitude.track(eventType, propsOf(link));
     }
   });
 

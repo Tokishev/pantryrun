@@ -59,6 +59,7 @@ def browse(request: Request, db: DbSession, category: str = ""):
         request,
         "products.html",
         heading=category if category in CATEGORIES else "All groceries",
+        list_category=category if category in CATEGORIES else "all",
         products=list(db.scalars(query)),
         query="",
         source="browse",

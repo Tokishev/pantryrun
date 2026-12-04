@@ -3,6 +3,8 @@
 {% block page_data -%}
   {% if source == "search" and query -%}
     data-amp-page="search-results" data-amp-props='{{ {"search_term": query, "results_count": products | length} | tojson }}'
+  {%- elif source == "browse" -%}
+    data-amp-page="product-list" data-amp-props='{{ {"category": list_category, "results_count": products | length} | tojson }}'
   {%- endif %}
 {%- endblock %}
 {% block content %}

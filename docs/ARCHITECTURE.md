@@ -89,7 +89,7 @@ Each pass of the dispatcher marks due rows `sending`, commits, then hands them t
 - keeps autocapture to sessions and page views;
 - passes the server-confirmed user ID into `init()`, and calls `reset()` on the first page after logout;
 - adds the device and session IDs to every POST form and fetch call;
-- tracks the five browser events from `data-amp-*` attributes on the pages;
+- tracks the six browser events from `data-amp-*` attributes on pages, links and forms. A page event fires once per arrival, not on reload or when the shopper comes straight back to the same page;
 - switches to `sendBeacon` and flushes when a page is hidden, so events tracked just before a form post aren't lost.
 
 Session Replay masks all inputs by default. Templates add `amp-block` to the card fields, `amp-mask` to the delivery address and reward codes, and `amp-unmask` to the search box.

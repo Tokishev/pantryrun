@@ -42,13 +42,14 @@ Each scaling step is a contained change: Postgres plus migrations for more than 
 
 ## Tracking plan
 
-Eleven custom events and six user properties. The rule: what a shopper **sees or attempts** is tracked in the browser; what the business **records as true** (accounts, orders, money, segments, rewards) is tracked from the server after the database commit.
+Twelve custom events and six user properties. The rule: what a shopper **sees or attempts** is tracked in the browser; what the business **records as true** (accounts, orders, money, segments, rewards) is tracked from the server after the database commit.
 
 | Event | Source | Why it's there |
 | --- | --- | --- |
 | Product Searched | Browser | Funnel step 1; zero-result searches show catalog gaps |
+| Product List Viewed | Browser | Funnel step 1 for shoppers who browse instead of searching |
 | Cart Item Added | Browser | Funnel step 2; product affinity |
-| Checkout Started | Browser | Funnel step 3 |
+| Checkout Started | Browser | Funnel step 3, fired before the sign-up gate so its cost is visible |
 | Delivery Slot Selected | Browser | Funnel step 4, the last-mile step |
 | Order Confirmation Viewed | Browser | Survey trigger: Guides and Surveys only reacts to browser events |
 | Loyalty Account Created | Server | Merges the anonymous browsing into the member profile |

@@ -26,6 +26,9 @@
       </tbody>
     </table>
     <p class="total">Subtotal: {{ subtotal | money }}</p>
-    <a class="button" href="/checkout">Checkout</a>
+    {# Checkout Started fires on this click, before the sign-up gate, so guests who stop at
+       the gate are counted as starting checkout. #}
+    <a class="button" href="/checkout" data-amp-click="start-checkout"
+       data-amp-props='{{ {"cart_value": subtotal / 100, "item_count": lines | sum(attribute="quantity"), "is_member": request.session.get("customer_id") is not none} | tojson }}'>Checkout</a>
   {% endif %}
 {% endblock %}

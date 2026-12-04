@@ -29,6 +29,7 @@ templates.env.globals["category_icons"] = {
 # base.html loads Amplitude only when a key is set, so tests and key-less dev runs send nothing.
 templates.env.globals["amplitude_api_key"] = settings.amplitude_api_key
 templates.env.globals["replay_sample_rate"] = settings.replay_sample_rate
+templates.env.globals["app_env"] = settings.app_env
 
 
 def render(request: Request, name: str, status_code: int = 200, **context):

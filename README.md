@@ -24,7 +24,9 @@ In `.env`:
 
 - `AMPLITUDE_API_KEY`: your Amplitude project's API key. Leave it empty to run without analytics; server events then wait in the outbox, unsent.
 - `SESSION_SECRET`: any long random string, for example from `python -c "import secrets; print(secrets.token_urlsafe(32))"`. The app refuses to start without it.
-- `DATABASE_URL` (default `sqlite:///./pantryrun.db`) and `REPLAY_SAMPLE_RATE` (default `1.0`) are optional.
+- `DATABASE_URL` (default `sqlite:///./pantryrun.db`), `REPLAY_SAMPLE_RATE` (default `1.0`), `APP_ENV` (default `local`, sent as `env` on every event) and `HTTPS_ONLY` (default `false`) are optional.
+
+The hosted demo runs the same container on Fly.io: see [docs/DEPLOY.md](docs/DEPLOY.md).
 
 Other commands: `make test` (ruff and pytest; tests never send events), `make segments` (the nightly segment job). Run `make seed` once a day before simulating: it adds the next day's slots and keeps today's same-day slots full.
 

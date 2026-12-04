@@ -4,10 +4,11 @@ import asyncio
 from datetime import timedelta
 
 import pytest
+from amplitude import BaseEvent
 from sqlalchemy import select
 from sqlalchemy.orm import sessionmaker
 
-from app.analytics.dispatcher import MAX_ATTEMPTS, Dispatcher, to_millis
+from app.analytics.dispatcher import MAX_ATTEMPTS, Dispatcher, EnvPlugin, to_millis
 from app.analytics.events import IDENTIFY
 from app.models import AnalyticsOutbox, utcnow
 from tests.fakes import FakeAmplitude
@@ -182,3 +183,13 @@ def test_sent_rows_are_not_sent_twice(factory):
     assert len(client.sent) == 1
     with factory() as db:
         assert db.scalar(select(AnalyticsOutbox.status)) == "sent"
+
+
+def test_env_plugin_tags_tracked_events_only():
+    plugin = EnvPlugin("demo")
+    event = plugin.track(BaseEvent("Order Completed", user_id="pr_0123456789ab"))
+    assert event.event_properties == {"env": "demo"}
+    tagged = plugin.track(
+        BaseEvent("Order Completed", user_id="pr_0123456789ab", event_properties={"order_id": 1})
+    )
+    assert tagged.event_properties == {"order_id": 1, "env": "demo"}

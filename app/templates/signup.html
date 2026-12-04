@@ -7,7 +7,10 @@
   <form method="post" action="/signup">
     <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
     <input type="hidden" name="next" value="{{ next }}">
-    <label>Email <input type="email" name="email" value="{{ email }}" required autocomplete="email"></label>
+    <label>Email <input type="email" name="email" value="{{ email }}" required autocomplete="off"
+                        placeholder="anything@example.test" pattern=".+@example\.test"
+                        title="Use a made-up address ending in @example.test"></label>
+    <p class="hint">Demo store: use a made-up address ending in <strong>@example.test</strong>.</p>
     <label>Password <input type="password" name="password" required minlength="8" autocomplete="new-password"></label>
     <button type="submit">Create account</button>
   </form>

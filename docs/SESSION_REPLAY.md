@@ -29,7 +29,7 @@ Replays are kept for 30 days on this plan.
 
 ## Sample rate
 
-**PantryRun: 100% (`REPLAY_SAMPLE_RATE=1.0`).** Traffic is a few dozen simulated sessions a day, far under the Free plan's 10,000 replays a month, and every session is worth seeing while the method is being shown. The rate comes from server config, rendered into the page, so it changes without a code change. Amplitude's remote sampling settings can override it too.
+**PantryRun: 100% (`REPLAY_SAMPLE_RATE=1.0`).** Traffic is a few dozen simulated sessions a day, far under the Free plan's 10,000 replays a month, and every session is worth seeing while the method is being shown. The rate comes from server config, rendered into the page, so it changes without a code change. Amplitude's remote sampling settings can override it too. The public demo on Fly.io uses 20% (`REPLAY_SAMPLE_RATE=0.2`), because anyone with the link can create sessions there.
 
 **For a high-traffic customer, work backwards from what the team will actually watch, then check the quota.**
 

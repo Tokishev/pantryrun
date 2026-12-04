@@ -11,6 +11,7 @@
  *   Session Replay plugin   https://amplitude.com/docs/sdks/session-replay/session-replay-plugin
  *   Guides and Surveys      https://amplitude.com/docs/sdks/guides-and-surveys/sdk
  *   Browser SDK 2 reference https://amplitude.com/docs/sdks/analytics/browser/browser-sdk-2/reference
+ *   SDK plugins             https://amplitude.com/docs/sdks/sdk-plugins
  */
 (function () {
   "use strict";
@@ -32,7 +33,7 @@
     "choose-slot": "Delivery Slot Selected",
   };
 
-  const config = document.currentScript.dataset; // data-api-key, data-replay-sample-rate
+  const config = document.currentScript.dataset; // data-api-key, -app-env, -replay-sample-rate
   const amplitude = window.amplitude;
   if (!config.apiKey || !amplitude) {
     return; // no key configured, or an ad blocker stopped the SDK: the app still works
@@ -50,6 +51,20 @@
     }),
   );
   amplitude.add(window.engagement.plugin()); // Guides and Surveys
+
+  // Enrichment plugin (SDK Plugins docs): adds `env` (local or demo) to every tracked event,
+  // including autocaptured and survey events, so hosted-demo traffic can be filtered apart.
+  // The server adds the same property in app/analytics/dispatcher.py.
+  amplitude.add({
+    name: "pantryrun-env",
+    type: "enrichment",
+    execute: async function (event) {
+      if (event.event_type !== "$identify") {
+        event.event_properties = Object.assign({}, event.event_properties, { env: config.appEnv });
+      }
+      return event;
+    },
+  });
 
   const userId = document.body.dataset.userId; // set by the server only after sign-up or login
   amplitude.init(config.apiKey, {

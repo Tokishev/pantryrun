@@ -12,6 +12,7 @@
     <script src="https://cdn.amplitude.com/script/{{ amplitude_api_key }}.engagement.js"></script>
     <script src="/static/js/analytics.js" defer
             data-api-key="{{ amplitude_api_key }}"
+            data-app-env="{{ app_env }}"
             data-replay-sample-rate="{{ replay_sample_rate }}"></script>
   {% endif %}
 </head>
@@ -44,6 +45,12 @@
     {% if flash %}<p class="flash" role="status">{{ flash }}</p>{% endif %}
     {% block content %}{% endblock %}
   </main>
-  <footer class="site-footer">PantryRun is a demo store. All products, orders and payments are fake.</footer>
+  <footer class="site-footer">
+    PantryRun is a demo store. All products, orders and payments are fake.
+    {% if amplitude_api_key %}
+      <br>This site records how it is used, including session recordings with typed text hidden,
+      to improve the store. Please don't enter real personal details.
+    {% endif %}
+  </footer>
 </body>
 </html>

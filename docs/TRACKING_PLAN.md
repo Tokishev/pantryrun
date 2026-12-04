@@ -6,6 +6,8 @@ Twelve custom events and six user properties: enough to show where shoppers drop
 
 **Client or server:** what a shopper sees or attempts is tracked in the browser. What the business records as true (accounts, orders, money, segments, rewards) is tracked from the server, after the database commit, through the outbox.
 
+**On every event:** `env` (`local` or `demo`), added by one enrichment plugin in the browser (`analytics.js`) and one on the server (`EnvPlugin` in `dispatcher.py`), so hosted-demo traffic can be filtered apart. Identify events don't carry it.
+
 **Never sent:** email, name, address, phone or card details. The user ID is the loyalty ID (`pr_` plus 12 hex characters).
 
 ## Browser events

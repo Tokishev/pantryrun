@@ -25,7 +25,8 @@ async def lifespan(_app: FastAPI):
     init_db(engine)  # create any missing tables on startup
     dispatcher = None
     if settings.amplitude_api_key:
-        dispatcher = Dispatcher(SessionLocal, build_client(settings.amplitude_api_key))
+        client = build_client(settings.amplitude_api_key, settings.app_env)
+        dispatcher = Dispatcher(SessionLocal, client)
         dispatcher.start()
     else:
         log.warning("AMPLITUDE_API_KEY is not set: server events stay in the outbox, unsent.")
@@ -37,8 +38,13 @@ async def lifespan(_app: FastAPI):
 # verify_csrf runs before every route; it only acts on state-changing methods.
 app = FastAPI(title="PantryRun", lifespan=lifespan, dependencies=[Depends(verify_csrf)])
 
-# Signed session cookie: HttpOnly and SameSite=Lax are set by Starlette.
-app.add_middleware(SessionMiddleware, secret_key=settings.session_secret, same_site="lax")
+# Signed session cookie: HttpOnly and SameSite=Lax are set by Starlette; Secure when hosted.
+app.add_middleware(
+    SessionMiddleware,
+    secret_key=settings.session_secret,
+    same_site="lax",
+    https_only=settings.https_only,
+)
 
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), name="static")
 app.include_router(shop.router)

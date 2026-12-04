@@ -122,3 +122,10 @@ def test_no_email_in_any_analytics_payload(client, session):
             [row.user_id, row.device_id, row.event_properties, row.user_properties]
         )
         assert EMAIL not in payload
+
+
+def test_only_made_up_example_test_addresses_can_sign_up(client, session):
+    response = sign_up(client, "someone@gmail.com")
+    assert response.status_code == 400
+    assert "@example.test" in response.text
+    assert session.scalar(select(Customer)) is None

@@ -1,0 +1,37 @@
+# Fly.io config for the hosted demo. One machine, because SQLite lives on one volume.
+# Secrets are set with `fly secrets set`, never here: AMPLITUDE_API_KEY and SESSION_SECRET.
+# Deploy steps are in docs/DEPLOY.md.
+
+app = "pantryrun-demo"
+primary_region = "iad"
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  DATABASE_URL = "sqlite:////data/pantryrun.db"
+  APP_ENV = "demo"            # every event carries env=demo
+  REPLAY_SAMPLE_RATE = "0.2"  # record 1 in 5 sessions
+  HTTPS_ONLY = "true"         # session cookie is Secure
+
+[mounts]
+  source = "pantryrun_data"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8000
+  force_https = true
+  auto_stop_machines = "stop"  # sleeps when idle; pending events stay in the outbox on the volume
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    method = "GET"
+    path = "/health"
+    interval = "30s"
+    timeout = "5s"
+    grace_period = "20s"
+
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "512mb"

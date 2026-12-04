@@ -22,6 +22,7 @@ password_hasher = PasswordHash.recommended()
 HOLDOUT_SHARE = 0.10  # share of members who never see the survey (the control group)
 LOYALTY_ID_PATTERN = re.compile(r"^pr_[0-9a-f]{12}$")
 MIN_PASSWORD_LENGTH = 8
+DEMO_EMAIL_DOMAIN = "@example.test"  # a reserved test domain: no real inbox can exist
 UNSAFE_METHODS = {"POST", "PUT", "PATCH", "DELETE"}
 
 _rng = random.Random()
@@ -51,6 +52,9 @@ def validate_signup(email: str, password: str) -> str | None:
     """Return an error message for the form, or None if the input is acceptable."""
     if "@" not in email or "." not in email.split("@")[-1]:
         return "Enter a valid email address."
+    if not email.endswith(DEMO_EMAIL_DOMAIN):
+        # Fake data only: nobody types a real address into the demo.
+        return f"This is a demo store. Use a made-up address ending in {DEMO_EMAIL_DOMAIN}."
     if len(password) < MIN_PASSWORD_LENGTH:
         return f"Use at least {MIN_PASSWORD_LENGTH} characters for your password."
     return None

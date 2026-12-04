@@ -106,3 +106,13 @@ def test_add_to_cart_form_carries_product_data(client, session):
     assert props["brand"] == "Sprout Kitchen"
     assert props["price"] == 2.99
     assert props["source"] == "search"
+
+
+def test_recording_notice_and_env_appear_with_a_key(client, with_key):
+    page = client.get("/").text
+    assert "session recordings" in page
+    assert 'data-app-env="local"' in page
+
+
+def test_no_recording_notice_without_a_key(client):
+    assert "session recordings" not in client.get("/").text

@@ -14,7 +14,15 @@ import asyncio
 import logging
 from datetime import UTC, datetime, timedelta
 
-from amplitude import Amplitude, BaseEvent, Config, EventOptions, Identify
+from amplitude import (
+    Amplitude,
+    BaseEvent,
+    Config,
+    EventOptions,
+    EventPlugin,
+    Identify,
+    PluginType,
+)
 from sqlalchemy import select, update
 from sqlalchemy.orm import sessionmaker
 
@@ -31,13 +39,28 @@ SENDING_TIMEOUT = timedelta(minutes=5)  # covers the SDK's own in-memory retries
 SUCCESS = 200
 
 
-def build_client(api_key: str) -> Amplitude:
+class EnvPlugin(EventPlugin):
+    """Enrichment plugin (Python SDK docs, "Enrich events"): adds `env` to every tracked event,
+    matching the browser's plugin in analytics.js. Identify events pass through unchanged."""
+
+    def __init__(self, env: str) -> None:
+        super().__init__(PluginType.ENRICHMENT)
+        self.env = env
+
+    def track(self, event):
+        event.event_properties = {**(event.event_properties or {}), "env": self.env}
+        return event
+
+
+def build_client(api_key: str, env: str) -> Amplitude:
     """The real Amplitude client. Options are from the Python SDK docs."""
     config = Config(
         flush_interval_millis=1000,  # send within about a second; the default is 10 seconds
         flush_max_retries=3,  # short in-memory retries; the outbox owns long-term retries
     )
-    return Amplitude(api_key, config)
+    client = Amplitude(api_key, config)
+    client.add(EnvPlugin(env))
+    return client
 
 
 def backoff(attempts: int) -> timedelta:

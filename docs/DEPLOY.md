@@ -7,7 +7,6 @@ The same container as local, on one Fly machine with a volume for SQLite. Config
 | Setting | Demo | Why |
 | --- | --- | --- |
 | `APP_ENV` | `demo` | Every event carries `env: demo`, so demo traffic filters apart in Amplitude |
-| `REPLAY_SAMPLE_RATE` | `0.2` | 1 in 5 sessions: enough examples, well under the Free plan's replay limit |
 | `HTTPS_ONLY` | `true` | The session cookie is `Secure` |
 | `DATABASE_URL` | `sqlite:////data/pantryrun.db` | On the volume, so orders and unsent outbox rows survive restarts |
 

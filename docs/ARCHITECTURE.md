@@ -50,8 +50,8 @@ flowchart TB
 | --- | --- | --- |
 | App setup | `app/main.py`, `app/config.py`, `app/db.py` | Middleware, CSRF, dispatcher start and stop; settings from env vars; SQLite with WAL and foreign keys |
 | Accounts | `app/auth.py`, `app/routes/account.py` | Argon2 passwords, signed HttpOnly session cookie, CSRF token, loyalty IDs, holdout group |
-| Shopping | `app/routes/shop.py`, `app/routes/checkout.py`, `app/services/cart.py`, `app/services/orders.py` | Search, cart, checkout gate, slots, fake payment, idempotent orders |
-| Loyalty | `app/services/segments.py`, `app/services/discounts.py`, `app/routes/rewards.py` | Segment rules, survey rewards, the claim API |
+| Shopping | `app/routes/shop.py`, `app/routes/checkout.py`, `app/services/cart.py`, `app/services/orders.py` | Search, cart, guest or member checkout, slots, fake payment, idempotent orders, the reward claim after a 5-star rating |
+| Loyalty | `app/services/segments.py`, `app/services/discounts.py` | Segment rules, the 10% reward for a 5-star rating |
 | Server analytics | `app/analytics/` | `context.py` reads the browser's IDs, `events.py` builds events, `outbox.py` stores them, `dispatcher.py` sends them |
 | Browser analytics | `app/static/js/analytics.js`, `app/templates/base.html` | The only browser tracking file; the script tags |
 | Jobs | `scripts/` | Seed data, nightly segment job, simulated shoppers |
@@ -59,9 +59,10 @@ flowchart TB
 ## Request flows
 
 - **Anonymous browsing:** the browser SDK creates device and session IDs. The cart is keyed to the session cookie, not a user, so it survives sign-up.
+- **Guest checkout:** guests order without an account. Order Completed has no user ID, only the browser's device ID. The order's ID is kept in the session; if the shopper then signs up or logs in, those orders are attached to the account and segments are recomputed.
 - **Sign-up at checkout:** the form carries hidden `amp_device_id` and `amp_session_id`. In one transaction the server creates the customer and writes an Identify and `Loyalty Account Created`, both with the user ID and the browser's device ID, which merges the anonymous history. The next page passes the user ID to `init()`.
 - **Placing an order:** a checkout token (one per cart) makes `place_order()` idempotent, and post-redirect-get stops a refresh resubmitting.
-- **Claiming the reward:** see [SURVEY.md](SURVEY.md#how-the-reward-works).
+- **The reward:** see [SURVEY.md](SURVEY.md#how-the-reward-works).
 
 ### Placing an order, end to end
 

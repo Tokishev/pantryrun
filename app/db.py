@@ -4,12 +4,13 @@ from SQLite to Postgres is a config change, not a code change."""
 from typing import Annotated
 
 from fastapi import Depends
-from sqlalchemy import Engine, create_engine, event
+from sqlalchemy import Engine, create_engine, event, inspect
 from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import StaticPool
+from sqlalchemy.schema import CreateTable
 
 from app.config import settings
-from app.models import Base
+from app.models import Base, Order
 
 
 def make_engine(url: str) -> Engine:
@@ -38,8 +39,55 @@ def _set_sqlite_pragmas(dbapi_connection, _connection_record) -> None:
 
 
 def init_db(engine: Engine) -> None:
-    """Create any missing tables. Schema migrations come in when we move to Postgres."""
+    """Create any missing tables, then bring an older database up to date."""
     Base.metadata.create_all(engine)
+    upgrade(engine)
+
+
+def upgrade(engine: Engine) -> None:
+    """In-place upgrades for a SQLite database made by an earlier version, such as the hosted
+    demo's volume. Each step checks first, so running it again changes nothing. Real
+    migrations (Alembic) come in with Postgres."""
+    found = inspect(engine)
+    discount_columns = {column["name"] for column in found.get_columns("discounts")}
+    order_columns = {column["name"]: column for column in found.get_columns("orders")}
+    with engine.begin() as conn:
+        # Rewards per order (6 Dec 2026).
+        if "order_id" not in discount_columns:
+            conn.exec_driver_sql("ALTER TABLE discounts ADD COLUMN order_id INTEGER")
+            conn.exec_driver_sql(
+                "CREATE UNIQUE INDEX IF NOT EXISTS ix_discounts_order_id ON discounts (order_id)"
+            )
+    # Guest checkout (6 Dec 2026): orders.customer_id may be empty, plus is_guest.
+    if "is_guest" not in order_columns or not order_columns["customer_id"]["nullable"]:
+        _rebuild_orders(engine, [name for name in order_columns if name in Order.__table__.c])
+
+
+def _rebuild_orders(engine: Engine, kept_columns: list[str]) -> None:
+    """SQLite can't relax NOT NULL in place, so copy orders into a table of the new shape.
+    This is SQLite's documented recipe: foreign keys off (only possible outside a
+    transaction), copy, swap, check every reference still resolves, then commit."""
+    create = str(CreateTable(Order.__table__).compile(engine)).strip()
+    kept = ", ".join(kept_columns)
+    raw = engine.raw_connection()
+    try:
+        sqlite = raw.driver_connection
+        sqlite.execute("PRAGMA foreign_keys = OFF")
+        sqlite.execute("BEGIN")
+        sqlite.execute(create.replace("CREATE TABLE orders", "CREATE TABLE orders_new", 1))
+        sqlite.execute(f"INSERT INTO orders_new ({kept}) SELECT {kept} FROM orders")
+        sqlite.execute("DROP TABLE orders")
+        sqlite.execute("ALTER TABLE orders_new RENAME TO orders")
+        problems = sqlite.execute("PRAGMA foreign_key_check").fetchall()
+        if problems:
+            raise RuntimeError(f"Upgrading orders broke references: {problems[:5]}")
+        sqlite.execute("COMMIT")
+    except Exception:
+        sqlite.execute("ROLLBACK")
+        raise
+    finally:
+        sqlite.execute("PRAGMA foreign_keys = ON")
+        raw.close()
 
 
 engine = make_engine(settings.database_url)

@@ -11,6 +11,32 @@
     </tbody>
   </table>
   <p class="total">Subtotal: {{ subtotal | money }}</p>
-  {% if reward %}<p class="flash">Your reward applies to this order: {{ reward }} (−{{ discount_amount | money }}).</p>{% endif %}
+
+  {% if not request.session.get("customer_id") %}
+    <p class="note">Checking out as a guest.
+      <a href="/signup?next=/checkout">Join PantryRun Perks</a> or <a href="/login?next=/checkout">log in</a>
+      to rate your orders and earn rewards.</p>
+  {% endif %}
+
+  {# Rewards never apply on their own: the member picks one of their codes, or none. #}
+  {% if discounts %}
+    <form method="post" action="/checkout/discount" class="discount-picker">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+      <label for="discount_id">Discount code</label>
+      {# amp-mask: an unused code works like a credential. #}
+      <select id="discount_id" name="discount_id" class="amp-mask">
+        <option value="">No discount</option>
+        {% for discount, description in discounts %}
+          <option value="{{ discount.id }}" {% if chosen and chosen.id == discount.id %}selected{% endif %}>{{ discount.code }} · {{ description }}</option>
+        {% endfor %}
+      </select>
+      <button type="submit" class="secondary">Apply</button>
+    </form>
+    {% if reward %}
+      <p class="flash">Discount applied: {{ reward }} (−{{ discount_amount | money }}).</p>
+    {% elif chosen %}
+      <p class="note">This code doesn't apply to the items in your cart, so it stays unused.</p>
+    {% endif %}
+  {% endif %}
   <a class="button" href="/checkout/delivery">Choose a delivery slot</a>
 {% endblock %}

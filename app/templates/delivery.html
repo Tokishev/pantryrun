@@ -1,48 +1,37 @@
 {% extends "base.html" %}
 {% block title %}Delivery slot · PantryRun{% endblock %}
+{# Delivery Options Viewed: separates "left on the delivery page" from earlier checkout steps. #}
+{% block page_data -%}
+  data-amp-page="delivery-options" data-amp-props='{{ {"same_day_available": same_day_available, "delivery_fee": delivery_fee / 100} | tojson }}'
+{%- endblock %}
 {% block content %}
-  {#
-    PLANTED FLAW for the Session Replay investigation: same-day slots come first and are all
-    full, while the next open slot and the delivery fee sit below the fold.
-  #}
   <h1>Choose a delivery slot</h1>
   <ol class="steps"><li>Review</li><li class="current">Delivery</li><li>Payment</li></ol>
   {% if error %}<p class="error" role="alert">{{ error }}</p>{% endif %}
 
+  {# Every day, today included, has the same heading and the same grid of four windows. #}
   {% for day, slots in days %}
-    {% if day == today %}
-      <section class="same-day">
-        <h2>Same-day delivery · Today</h2>
-        <p>Order now and get your groceries this evening.</p>
-        <div class="slot-stack">
-          {% for slot in slots %}
-            {# A full slot looks like a button but does nothing: shoppers tap it and nothing happens. #}
+    <section class="day{% if day == today %} today{% endif %}">
+      <h2>{{ day.strftime("%A %d %B") }}</h2>
+      <div class="slot-grid">
+        {% for slot in slots %}
+          {% if slot.is_full %}
             <button type="button" class="slot slot-full" aria-disabled="true">
-              <span class="slot-window">{{ slot.slot_window }}</span>
-              <span class="slot-status">Full</span>
+              <span>{{ slot.slot_window }}</span><span class="slot-status">Full</span>
             </button>
-          {% endfor %}
-        </div>
-      </section>
-    {% else %}
-      <section class="later-day">
-        <h2>{{ day.strftime("%A %d %B") }}</h2>
-        <div class="slot-row">
-          {% for slot in slots %}
-            {% if slot.is_full %}
-              <button type="button" class="slot slot-full" aria-disabled="true">{{ slot.slot_window }} · Full</button>
-            {% else %}
-              <form method="post" action="/checkout/delivery" class="inline" data-amp-form="choose-slot"
-                    data-amp-props='{{ {"slot_date": slot.slot_date.isoformat(), "slot_window": slot.slot_window, "is_same_day": slot.slot_date == today, "delivery_fee": delivery_fee / 100} | tojson }}'>
-                <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
-                <input type="hidden" name="slot_id" value="{{ slot.id }}">
-                <button type="submit" class="slot">{{ slot.slot_window }}</button>
-              </form>
-            {% endif %}
-          {% endfor %}
-        </div>
-      </section>
-    {% endif %}
+          {% else %}
+            <form method="post" action="/checkout/delivery" data-amp-form="choose-slot"
+                  data-amp-props='{{ {"slot_date": slot.slot_date.isoformat(), "slot_window": slot.slot_window, "is_same_day": slot.slot_date == today, "delivery_fee": delivery_fee / 100} | tojson }}'>
+              <input type="hidden" name="csrf_token" value="{{ csrf_token }}">
+              <input type="hidden" name="slot_id" value="{{ slot.id }}">
+              <button type="submit" class="slot">
+                <span>{{ slot.slot_window }}</span><span class="slot-status">Available</span>
+              </button>
+            </form>
+          {% endif %}
+        {% endfor %}
+      </div>
+    </section>
   {% else %}
     <p>No delivery slots are loaded. Run <code>make seed</code>.</p>
   {% endfor %}

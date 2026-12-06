@@ -9,7 +9,14 @@ from sqlalchemy import or_, select
 from app.auth import safe_next
 from app.db import DbSession
 from app.models import CATEGORIES, Product
-from app.services.cart import add_to_cart, cart_lines, get_cart_id, set_quantity, subtotal_cents
+from app.services.cart import (
+    add_to_cart,
+    cart_lines,
+    get_cart_id,
+    remember_count,
+    set_quantity,
+    subtotal_cents,
+)
 from app.services.orders import FREE_DELIVERY_FROM_CENTS, delivery_fee_cents
 from app.templating import render
 
@@ -77,6 +84,8 @@ def cart_add(
     product = db.get(Product, product_id)
     if product is not None:
         add_to_cart(db, get_cart_id(request), product.id)
+        remember_count(request, db)
+        request.session["cart_bumped"] = True  # the badge pops once on the next page
         request.session["flash"] = f"Added {product.name} to your cart."
     return RedirectResponse(safe_next(next), status_code=303)
 
@@ -89,6 +98,7 @@ def cart_update(
     quantity: Annotated[int, Form()],
 ):
     set_quantity(db, get_cart_id(request), product_id, quantity)
+    remember_count(request, db)
     return RedirectResponse("/cart", status_code=303)
 
 

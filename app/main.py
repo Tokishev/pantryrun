@@ -12,7 +12,7 @@ from app.analytics.dispatcher import Dispatcher, build_client
 from app.auth import verify_csrf
 from app.config import settings
 from app.db import SessionLocal, engine, init_db
-from app.routes import account, checkout, rewards, shop
+from app.routes import account, checkout, shop
 
 log = logging.getLogger(__name__)
 
@@ -50,7 +50,6 @@ app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"), na
 app.include_router(shop.router)
 app.include_router(account.router)
 app.include_router(checkout.router)
-app.include_router(rewards.router)
 
 
 @app.get("/health")

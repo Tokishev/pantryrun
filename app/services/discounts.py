@@ -1,17 +1,21 @@
-"""Next-order rewards from the post-checkout survey.
+"""Rewards: 10% off a later order, for members who rate their order 5 stars.
 
-- issue_discount(): one reward per customer per 30 days. Claiming again returns the same one.
-  The reward's category is the customer's top_affinity segment.
-- discount_cents(): what a reward is worth on a given cart. Each segment has its own reward.
-- active_discount(): the unused reward that applies automatically at the next checkout.
-place_order() redeems it (services/orders.py).
+- issue_discount(): the post-order survey's 5-star step calls it (through analytics.js and
+  POST /orders/<id>/reward). One reward per order; claiming again returns the same one.
+  Guest orders never earn one (can_earn_reward).
+- unused_discounts() / chosen_discount(): rewards never apply on their own. The member picks
+  one on the checkout page, and place_order() redeems it (services/orders.py).
+- discount_cents(): what a reward is worth on a given cart. New rewards are all "general"
+  (10% off the order); the other categories are rewards issued before 6 December 2026, when
+  each order's reward followed its basket. They still work until they're used.
 """
 
 import secrets
 import string
-from datetime import datetime, timedelta
+from datetime import datetime
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.analytics import events
@@ -25,14 +29,14 @@ from app.models import (
     CartItem,
     Customer,
     Discount,
+    Order,
 )
 from app.services import segments
 
-ONE_PER = timedelta(days=30)
 PERCENT_OFF = 10
 CODE_ALPHABET = string.ascii_uppercase + string.digits
 
-# Rewards from the plan's segment table. "general" is for customers with no segment.
+# "general" is the 5-star reward. The rest are older rewards that can still be redeemed.
 DESCRIPTIONS = {
     segments.ORGANIC_BUYER: "10% off organic produce",
     segments.MEAT_SEAFOOD_LOVER: "10% off the butcher counter",
@@ -51,42 +55,60 @@ def new_code() -> str:
     return "PR-" + "".join(secrets.choice(CODE_ALPHABET) for _ in range(8))
 
 
-def issue_discount(db: Session, customer: Customer, amp: AmpIds, now: datetime) -> Discount:
-    """Idempotent: a reward issued in the last 30 days is returned instead of a new one."""
-    recent = db.scalar(
-        select(Discount)
-        .where(Discount.customer_id == customer.id, Discount.issued_at >= now - ONE_PER)
-        .order_by(Discount.issued_at.desc())
-    )
-    if recent is not None:
-        return recent
+def can_earn_reward(order: Order, customer: Customer | None) -> bool:
+    """Only a member's own orders can earn a reward; orders placed as a guest never do."""
+    return customer is not None and order.customer_id == customer.id and not order.is_guest
 
-    orders = segments.recent_orders(db, customer.id, now)
-    category = segments.top_affinity(orders, segments.compute_segments(orders))
-    percent = (
-        0 if category in (segments.STORE_BRAND_BUYER, segments.FAMILY_STOCKER) else PERCENT_OFF
-    )
+
+def reward_for_order(db: Session, order: Order) -> Discount | None:
+    return db.scalar(select(Discount).where(Discount.order_id == order.id))
+
+
+def issue_discount(
+    db: Session, customer: Customer, order: Order, amp: AmpIds, now: datetime
+) -> Discount:
+    """Idempotent per order: claiming the same order's reward again returns the first one."""
+    existing = reward_for_order(db, order)
+    if existing is not None:
+        return existing
+
     discount = Discount(
         code=new_code(),
         customer_id=customer.id,
-        category=category,
-        percent_off=percent,
+        order_id=order.id,
+        category=segments.GENERAL,
+        percent_off=PERCENT_OFF,
         source="survey",
         issued_at=now,
     )
     db.add(discount)
-    db.flush()  # assigns discount.id for the event
+    try:
+        db.flush()  # assigns discount.id for the event
+    except IntegrityError:
+        # A double click: the other request already issued this order's reward.
+        db.rollback()
+        return reward_for_order(db, order)
     enqueue(db, events.discount_issued(discount, customer, amp))
     db.commit()
     return discount
 
 
-def active_discount(db: Session, customer: Customer) -> Discount | None:
-    return db.scalar(
+def unused_discounts(db: Session, customer: Customer) -> list[Discount]:
+    """The member's rewards that can still be used, oldest first, for the checkout drop-down."""
+    query = (
         select(Discount)
         .where(Discount.customer_id == customer.id, Discount.redeemed_at.is_(None))
         .order_by(Discount.issued_at)
     )
+    return list(db.scalars(query))
+
+
+def chosen_discount(db: Session, customer: Customer, discount_id: int | None) -> Discount | None:
+    """The reward the member picked at checkout, if it's theirs and still unused."""
+    discount = db.get(Discount, discount_id) if discount_id else None
+    if discount is None or discount.customer_id != customer.id or discount.redeemed_at:
+        return None
+    return discount
 
 
 def _percent_of(lines: list[CartItem], wanted) -> int:

@@ -5,7 +5,7 @@ Money is stored as whole cents (integers) so totals never pick up rounding error
 
 from datetime import UTC, date, datetime
 
-from sqlalchemy import JSON, BigInteger, ForeignKey, String, UniqueConstraint
+from sqlalchemy import JSON, BigInteger, ForeignKey, String, UniqueConstraint, false
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
 # Catalog categories. The segment rules in services/segments.py refer to these by name.
@@ -85,16 +85,18 @@ class DeliverySlot(Base):
 
 
 class Discount(Base):
-    """A next-order reward from the post-checkout survey."""
+    """A reward a member accepted on an order's confirmation page, for a later order."""
 
     __tablename__ = "discounts"
 
     id: Mapped[int] = mapped_column(primary_key=True)
     code: Mapped[str] = mapped_column(String(20), unique=True)
     customer_id: Mapped[int] = mapped_column(ForeignKey("customers.id"))
-    category: Mapped[str] = mapped_column(String(40))  # top_affinity segment, or "general"
+    # The order that earned it: one reward per order. Unique, so a double click can't make two.
+    order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id"), unique=True)
+    category: Mapped[str] = mapped_column(String(40))  # that order's leaning, or "general"
     percent_off: Mapped[int]
-    source: Mapped[str] = mapped_column(String(40))  # e.g. "survey"
+    source: Mapped[str] = mapped_column(String(40))  # "order" (older rows: "survey")
     issued_at: Mapped[datetime] = mapped_column(default=utcnow)
     redeemed_at: Mapped[datetime | None]
 
@@ -105,7 +107,10 @@ class Order(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     # One token per cart. Unique, so a double-clicked "Place order" can't create two orders.
     checkout_token: Mapped[str] = mapped_column(String(64), unique=True)
-    customer_id: Mapped[int] = mapped_column(ForeignKey("customers.id"))
+    # Empty for a guest's order until they join or log in on the same browser.
+    customer_id: Mapped[int | None] = mapped_column(ForeignKey("customers.id"))
+    # Placed without an account. Guest orders never earn a reward, even after they're attached.
+    is_guest: Mapped[bool] = mapped_column(default=False, server_default=false())
     slot_id: Mapped[int] = mapped_column(ForeignKey("delivery_slots.id"))
     discount_id: Mapped[int | None] = mapped_column(ForeignKey("discounts.id"))
     subtotal_cents: Mapped[int]

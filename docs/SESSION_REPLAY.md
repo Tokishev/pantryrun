@@ -39,7 +39,7 @@ The SDK masking level is `medium`, matching the project's privacy setting in Amp
 4. **Taps the greyed same-day slots five times in under three seconds.** Nothing happens; they're full.
 5. No `Delivery Slot Selected`. The session ends there.
 
-**Why:** the page leads with four large same-day slots that are all full but look tappable. The open slots, and the $7.99 fee for carts under $50, are below the fold. Recommendations are in [INVESTIGATION.md](INVESTIGATION.md#recommendations).
+**Why:** the page leads with four large same-day slots that are all full but look tappable. The open slots, and the $7.99 fee for carts under $50, are below the fold. Recommendations are in [INVESTIGATION.md](INVESTIGATION.md#recommendations). The page has since been redesigned (6 December): every day uses the same compact row, so this replay shows the old layout.
 
 **Notes from reviewing replays:**
 

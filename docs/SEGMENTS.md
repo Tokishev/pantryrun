@@ -1,12 +1,12 @@
 # Loyalty segments
 
-Each member is scored against five rules over their **last 30 days of orders** and can hold several segments. Results go to Amplitude as the `segments`, `top_affinity` and `orders_30d` user properties.
+Each member is scored against five rules over their **last 30 days of orders** and can hold several segments. Results go to Amplitude as the `segments`, `top_affinity` and `orders_30d` user properties, for analysis. Since 6 December 2026 they no longer pick rewards: every reward is 10% off the order, claimed after a 5-star rating ([SURVEY.md](SURVEY.md)).
 
 Code: `app/services/segments.py`. Tests: `tests/test_segments.py`.
 
 ## Rules
 
-| Segment | Rule (last 30 days) | Reward |
+| Segment | Rule (last 30 days) | Reward it used to unlock |
 | --- | --- | --- |
 | `organic_buyer` | At least 30% of units are organic | 10% off organic produce |
 | `meat_seafood_lover` | Meat or seafood in at least 2 separate orders | 10% off Meat and Seafood |
@@ -17,12 +17,13 @@ Code: `app/services/segments.py`. Tests: `tests/test_segments.py`.
 
 Each threshold is a named constant at the top of `segments.py`, so changing a rule means changing one number and its tests.
 
-**`top_affinity`** is the held segment with the most qualifying units (ties go to the first in the table); it picks the survey reward. For `family_stocker` only units in 20+ unit orders count, otherwise it would win for everyone who holds it.
+**`top_affinity`** is the held segment with the most qualifying units (ties go to the first in the table). For `family_stocker` only units in 20+ unit orders count, otherwise it would win for everyone who holds it.
 
 ## When they're computed
 
-1. **After each order,** inside the order's transaction, so the order and its segments commit together. The Identify is queued before `Order Completed`, so the order already carries the new user properties; `Segments Updated` is queued only when segments changed.
-2. **Nightly,** with `make segments`, because the 30-day window lets segments expire when someone stops ordering.
+1. **After each member order,** inside the order's transaction, so the order and its segments commit together. The Identify is queued before `Order Completed`, so the order already carries the new user properties; `Segments Updated` is queued only when segments changed.
+2. **When a guest joins,** after their guest orders are attached to the new account.
+3. **Nightly,** with `make segments`, because the 30-day window lets segments expire when someone stops ordering.
 
 The rules are pure functions (order data in, segment names out), so each threshold is easy to test.
 

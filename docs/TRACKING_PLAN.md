@@ -1,63 +1,74 @@
 # Tracking plan
 
-Twelve custom events and six user properties: enough to find the drop-off, trigger the survey and measure its reward.
+13 custom events and 6 user properties. The same plan is registered in Amplitude (Data > Events), with the same names, descriptions, categories and property types, so charts are built on planned, typed data.
 
 - **Naming:** events are Object + past-tense verb in Title Case (`Cart Item Added`); properties are snake_case; money is dollars as a number (`3.99`).
-- **Browser or server:** what a shopper sees or attempts is tracked in the browser; what the business records as true is tracked from the server, after the commit, through the outbox.
-- **On every event:** `env` (`local` or `demo`), added by an enrichment plugin in `analytics.js` and `EnvPlugin` in `dispatcher.py`. Identify events don't carry it.
+- **Browser or server:** what a shopper sees or tries is tracked in the browser. What the business records as true is tracked from the server, after the database commit, through the outbox.
+- **On every event:** `env` (string: `local` or `demo`), added by an enrichment plugin in `analytics.js` and by `EnvPlugin` in `dispatcher.py`. Identify events don't carry it.
 - **Never sent:** email, name, address, phone or card details.
+
+## The journey it measures
+
+```mermaid
+flowchart LR
+    A["Product Searched<br/>or Product List Viewed"] --> B[Cart Item Added] --> C[Checkout Started]
+    C --> D[Delivery Options Viewed] --> E[Delivery Slot Selected] --> F[Order Completed]
+    F --> H[Order Confirmation Viewed]
+    H -- members --> I["Survey Submitted: 1-5 stars<br/>(Guides and Surveys)"]
+    I -- 5 stars --> J[Discount Issued] --> K[Discount Redeemed]
+    H -. guests .-> G["Loyalty Account Created<br/>(the order joins the profile)"]
+```
+
+- **Main funnel:** (Product Searched **or** Product List Viewed) → Cart Item Added → Checkout Started → Delivery Options Viewed → Delivery Slot Selected → Order Completed. Ordered, within one hour, per user.
+- **Guests:** anyone can check out without an account. A guest's events carry only the browser's device ID; Order Completed has `is_member` = false. If they join afterwards (Loyalty Account Created with `signup_source` = `order_confirmation` or `checkout`) on the same device, Amplitude merges that device's earlier events, guest order included, into the member's profile, and the app attaches the order to their account.
+- **Rating and reward loop:** Order Confirmation Viewed (member, not holdout) → `[Guides-Surveys] Survey Submitted` (1–5 stars) → Discount Issued (5 stars, claimed) → Discount Redeemed (chosen at checkout). 1-star answers carry written feedback. Second-order rate is compared by `holdout_group`.
 
 ## Browser events
 
-Tracked in `app/static/js/analytics.js` from `data-amp-*` attributes. Page events fire once per arrival, not on reload.
+Tracked in `app/static/js/analytics.js`, from `data-amp-*` attributes on the page. Page events fire once per arrival, not on reload.
 
-| Event | Fires when | Properties | Why |
-| --- | --- | --- | --- |
-| Product Searched | Search results load | `search_term`, `results_count` | Funnel step 1; zero-result searches show catalog gaps |
-| Product List Viewed | A category or the full list loads | `category` (or `all`), `results_count` | Funnel step 1 for shoppers who browse |
-| Cart Item Added | "Add to cart" is submitted | `product_id`, `category`, `brand`, `price`, `is_organic`, `source` | Funnel step 2; product affinity |
-| Checkout Started | The cart's Checkout button is clicked, before the sign-up gate | `cart_value`, `item_count`, `is_member` | Funnel step 3; guests who stop at the gate still count |
-| Delivery Slot Selected | An open slot is submitted | `slot_date`, `slot_window`, `is_same_day`, `delivery_fee` | Funnel step 4, where drop-off is expected |
-| Order Confirmation Viewed | The confirmation page loads | `order_id`, `loyalty_member`, `holdout_group` | Survey trigger; its properties are the audience filter |
+| Event | Category | Fires when | Properties (type) | Why |
+| --- | --- | --- | --- | --- |
+| Product Searched | Browse | Search results load | `search_term` (string), `results_count` (number) | Funnel entry; zero-result searches show catalog gaps |
+| Product List Viewed | Browse | A category or the full list loads | `category` (string, or `all`), `results_count` (number) | Funnel entry for shoppers who browse |
+| Cart Item Added | Browse | "Add to cart" is submitted | `product_id` (number), `category` (string), `brand` (string), `price` (number), `is_organic` (boolean), `source` (`search` or `browse`) | Funnel step; product affinity |
+| Checkout Started | Checkout | The cart's Checkout button is clicked | `cart_value` (number), `item_count` (number), `is_member` (boolean) | Funnel step; members vs guests |
+| Delivery Options Viewed | Checkout | The delivery slot page loads | `same_day_available` (boolean), `delivery_fee` (number) | Separates leaving on the slot page from leaving earlier in checkout |
+| Delivery Slot Selected | Checkout | An open slot is submitted | `slot_date` (string), `slot_window` (string), `is_same_day` (boolean), `delivery_fee` (number) | Funnel step |
+| Order Confirmation Viewed | Checkout | The confirmation page loads | `order_id` (number), `loyalty_member` (boolean), `holdout_group` (boolean) | Members vs guests reaching the reward offer |
 
-`delivery_fee` is $7.99 for carts under $50, otherwise free.
+`delivery_fee` is $7.99 for carts under $50, otherwise 0.
 
 ## Server events
 
-Built in `app/analytics/events.py` and written to the outbox in the same transaction as the change they describe. Each carries the browser's device and session IDs, so it joins the shopper's profile, session and replay. The `insert_id` is stable, so retries never double-count.
+Built in `app/analytics/events.py` and written to the outbox in the same transaction as the change they describe. Each carries the browser's device and session IDs, so it joins the shopper's profile, session and replay. The `insert_id` is stable, so retries never double count.
 
-| Event | Fires when | Properties | `insert_id` | Why |
-| --- | --- | --- | --- | --- |
-| Loyalty Account Created | A shopper joins | `signup_source` (`checkout` or `header`) | `loyalty-account-created-<customer id>` | Merges anonymous browsing into the profile |
-| Signed In | A member logs in | `method` | `signed-in-<uuid>` | Links a new device to the profile |
-| Order Completed | An order commits | `order_id`, `revenue`, `item_count`, `delivery_fee`, `discount_id`, `discount_amount`, `is_first_order` | `order-completed-<order id>` | Funnel step 5; revenue source of truth, immune to ad blockers |
-| Segments Updated | A member's segments change | `segments`, `segments_added`, `segments_removed` | `segments-updated-<uuid>` | Audit trail of segment changes |
-| Discount Issued | The survey reward is claimed | `discount_id`, `category`, `percent_off`, `source` | `discount-issued-<discount id>` | Reward measurement |
-| Discount Redeemed | A reward is used on an order | `discount_id`, `order_id`, `amount_off` | `discount-redeemed-<discount id>` | Did the reward bring them back? |
+| Event | Category | Fires when | Properties (type) | `insert_id` | Why |
+| --- | --- | --- | --- | --- | --- |
+| Loyalty Account Created | Account | A shopper joins | `signup_source` (`checkout`, `order_confirmation` or `header`) | `loyalty-account-created-<customer id>` | Merges anonymous browsing into the member's profile |
+| Signed In | Account | A member logs in | `method` (string) | `signed-in-<uuid>` | Links a new device to the profile |
+| Order Completed | Checkout | An order commits, guest or member (guests: no user ID, the browser's device ID) | `order_id` (number), `revenue` (number), `item_count` (number), `delivery_fee` (number), `discount_id` (number), `discount_amount` (number), `is_first_order` (boolean), `is_member` (boolean) | `order-completed-<order id>` | Funnel end; revenue source of truth, immune to ad blockers |
+| Discount Issued | Loyalty | A member rates an order 5 stars in the survey and presses "Claim 10% off" (one per order) | `discount_id` (number), `order_id` (number), `percent_off` (number), `source` (`survey`) | `discount-issued-<discount id>` | Reward loop: how many 5-star ratings turn into a reward |
+| Discount Redeemed | Loyalty | An order is placed with a reward the member chose from the checkout drop-down | `discount_id` (number), `order_id` (number), `amount_off` (number) | `discount-redeemed-<discount id>` | Did the reward bring them back? |
+| Segments Updated | Loyalty | A member's segments change | `segments`, `segments_added`, `segments_removed` (string arrays) | `segments-updated-<uuid>` | Audit trail of segment changes |
 
-`Order Completed` also sets Amplitude's `revenue` field, so revenue charts need no custom metric.
+`Order Completed` also sets Amplitude's revenue field (`$revenue`), so revenue charts need no custom metric.
 
 ## User properties
 
 Set from the server with Identify.
 
-| Property | Example | Set when | Why |
-| --- | --- | --- | --- |
-| `loyalty_member` | `true` | Sign-up | Members vs guests in every chart |
-| `holdout_group` | `false` | Sign-up (10% at random are `true`) | Control group that never sees the survey |
-| `signup_date` | `2026-12-03` | Sign-up, once | Cohorts by tenure |
-| `segments` | `["organic_buyer"]` | After each order, and nightly when they change | Targeting and breakdowns ([SEGMENTS.md](SEGMENTS.md)) |
-| `top_affinity` | `organic_buyer` | Same | Picks the reward category |
-| `orders_30d` | `3` | After each order, and when segments change | Order frequency without a formula |
+| Property | Type | Example | Set when | Why |
+| --- | --- | --- | --- | --- |
+| `loyalty_member` | boolean | `true` | Sign-up | Members vs guests in every chart |
+| `holdout_group` | boolean | `false` | Sign-up (10% at random are `true`) | Control group that never sees the survey, so never gets the reward |
+| `signup_date` | string | `2026-12-03` | Sign-up, once | Cohorts by tenure |
+| `segments` | string array | `["organic_buyer"]` | After each member order, when guest orders join a new account, and nightly when they change | Who a member is now ([SEGMENTS.md](SEGMENTS.md)) |
+| `top_affinity` | string | `organic_buyer` | Same | The member's strongest segment this month |
+| `orders_30d` | number | `3` | After each order, and when segments change | Order frequency |
 
-## Tracked automatically
+## Tracked by Amplitude, not in this plan
 
-- **Autocapture:** sessions and page views only. Clicks, forms, downloads, attribution, network and web vitals are off to keep the taxonomy clean.
-- **Guides and Surveys:** Amplitude's own events, including `[Guides-Surveys] Survey Submitted` with the answer. Not duplicated.
-- **Session Replay:** `[Amplitude] Replay Captured` and the replay ID on session events.
-
-## Funnel
-
-**Main funnel:** (Product Searched **or** Product List Viewed) → Cart Item Added → Checkout Started → Delivery Slot Selected → Order Completed, in order, within one hour, per user.
-
-**Sign-up gate funnel:** Checkout Started where `is_member` is false → Loyalty Account Created → Delivery Slot Selected. It isolates guests who stop at sign-up from the delivery-slot drop-off.
+- **Autocapture:** `[Amplitude] Start Session`, `End Session` and `Page Viewed` only. Clicks, forms, attribution, frustration, network and web vitals are off in code.
+- **Guides and Surveys:** `[Guides-Surveys] …` events. `Survey Submitted` fires once per answer: the stars are in `Survey Response Number` (filter on the star question's `Question UUID`), the 1-star feedback in `Survey Response String`. Not duplicated. `Discount Declined` (retired 6 December 2026) is kept in Amplitude for older data.
+- **Session Replay:** `[Amplitude] Replay Captured`, and `[Amplitude] Session Replay ID` on events.

@@ -85,7 +85,7 @@ def test_cart_checkout_link_carries_checkout_started_data(client, session):
     props = amp_props(client.get("/cart").text, 'data-amp-click="start-checkout"')
 
     assert props["item_count"] == 1
-    assert props["is_member"] is False  # a guest: the sign-up gate comes next
+    assert props["is_member"] is False  # a guest, who can check out as they are
 
 
 def test_checkout_review_page_no_longer_fires_checkout_started(client, session):
@@ -96,6 +96,41 @@ def test_checkout_review_page_no_longer_fires_checkout_started(client, session):
     client.post("/cart/add", data={"product_id": product_id, "csrf_token": csrf_from(page)})
 
     assert "data-amp-page" not in client.get("/checkout").text
+
+
+def test_delivery_page_carries_delivery_options_viewed_data(client, session):
+    seed(session, date.today())
+    sign_up(client, "slots@example.test")
+    page = client.get("/products").text
+    product_id = re.search(r'name="product_id" value="(\d+)"', page).group(1)
+    client.post("/cart/add", data={"product_id": product_id, "csrf_token": csrf_from(page)})
+
+    props = amp_props(client.get("/checkout/delivery").text, 'data-amp-page="delivery-options"')
+
+    assert props["same_day_available"] is False  # the seed books every same-day slot
+    assert props["delivery_fee"] == 7.99  # one item is under the $50 free-delivery line
+
+
+def cart_badge(html: str) -> tuple[str, int]:
+    """The header badge's class and number."""
+    match = re.search(r'<span class="(cart-count[^"]*)"[^>]*>(\d+)</span>', html)
+    return match.group(1), int(match.group(2))
+
+
+def test_cart_badge_counts_units_in_the_cart(client, session):
+    seed(session, date.today())
+    page = client.get("/products").text
+    assert cart_badge(page) == ("cart-count", 0)  # 0 by default
+
+    product_id = re.search(r'name="product_id" value="(\d+)"', page).group(1)
+    for _ in range(2):
+        landing = client.post(
+            "/cart/add",
+            data={"product_id": product_id, "csrf_token": csrf_from(page), "next": "/products"},
+        ).text
+
+    assert cart_badge(landing) == ("cart-count bump", 2)  # pops right after an add
+    assert cart_badge(client.get("/products").text) == ("cart-count", 2)  # no pop on reload
 
 
 def test_add_to_cart_form_carries_product_data(client, session):

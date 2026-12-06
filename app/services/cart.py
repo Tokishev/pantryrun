@@ -48,5 +48,11 @@ def set_quantity(db: Session, cart_id: str, product_id: int, quantity: int) -> N
     db.commit()
 
 
+def remember_count(request: Request, db: Session) -> None:
+    """Keep the header's cart badge in step: total units in the cart, saved in the session."""
+    lines = cart_lines(db, get_cart_id(request))
+    request.session["cart_count"] = sum(line.quantity for line in lines)
+
+
 def subtotal_cents(lines: list[CartItem]) -> int:
     return sum(line.quantity * line.product.price_cents for line in lines)

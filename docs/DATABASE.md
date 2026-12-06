@@ -63,7 +63,8 @@ erDiagram
     orders {
         int id PK
         string checkout_token "one per cart"
-        int customer_id FK
+        int customer_id FK "empty for a guest order"
+        bool is_guest "placed without an account"
         int slot_id FK
         int discount_id FK "optional"
         int total_cents
@@ -79,6 +80,7 @@ erDiagram
         int id PK
         string code
         int customer_id FK
+        int order_id FK "the order that earned it"
         string category
         int percent_off
         datetime redeemed_at "empty until used"
@@ -107,11 +109,11 @@ erDiagram
 | `products` | A catalog item | `make seed` | 40 products in five categories. `PantryRun Essentials` is the store brand. |
 | `cart_items` | One product line in a cart | Add to cart, cart updates | Keyed by `cart_id` from the session cookie, not a customer, so a guest's cart survives sign-up. One row per product per cart. Deleted when the order is placed. |
 | `delivery_slots` | A 2-hour window on one day | `make seed` | 4 windows a day for 7 days, 20 orders each. Today's are set to full: the planted flaw. `booked` goes up by one per order. |
-| `orders` | A placed order | Place order | `checkout_token` is unique, so a double-click can't create two orders. Stores subtotal, delivery fee, discount and total. The delivery address is fake test data. |
+| `orders` | A placed order | Place order | `checkout_token` is unique, so a double-click can't create two orders. Stores subtotal, delivery fee, discount and total. The delivery address is fake test data. Guest orders have no `customer_id` and `is_guest` = true; sign-up fills in `customer_id` for the guest orders made in that browser session (`is_guest` stays true, so they never earn a reward). |
 | `order_items` | One product line in an order | Place order | Keeps the price paid, so later price changes don't rewrite history. |
-| `discounts` | A survey reward | Reward claim | At most one per member per 30 days. `category` is the member's `top_affinity` segment or `general`. Used when `redeemed_at` is set. |
+| `discounts` | A reward for a later order | A 5-star rating's claim | One per member order: `order_id` is unique. New rewards are `general`, 10% off; older rows may hold a segment category from the earlier basket-based rewards. Used when `redeemed_at` is set. |
 | `customer_segments` | A segment a member holds now | Place order, `make segments` | Rows are added and removed as segments change, so the table shows current segments only. Rules: [SEGMENTS.md](SEGMENTS.md). |
-| `analytics_outbox` | One Amplitude event or Identify to send | Sign-up, sign-in, place order, reward claim, `make segments` | Written in the same transaction as the change it describes. `status` goes `pending` → `sending` → `sent`, or `failed` after 10 tries. Sent rows are kept. See [ARCHITECTURE.md](ARCHITECTURE.md#the-outbox). |
+| `analytics_outbox` | One Amplitude event or Identify to send | Sign-up, sign-in, place order, reward claimed, `make segments` | Written in the same transaction as the change it describes. `status` goes `pending` → `sending` → `sent`, or `failed` after 10 tries. Sent rows are kept. See [ARCHITECTURE.md](ARCHITECTURE.md#the-outbox). |
 
 ## Conventions
 

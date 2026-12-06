@@ -119,6 +119,22 @@ def top_affinity(orders: list[PlacedOrder], segments: set[str]) -> str:
 # --- Database side -------------------------------------------------------------------------
 
 
+def as_placed(order: Order) -> PlacedOrder:
+    """An order as plain data for the rules."""
+    return PlacedOrder(
+        subtotal_cents=order.subtotal_cents,
+        lines=tuple(
+            Line(
+                category=item.product.category,
+                brand=item.product.brand,
+                is_organic=item.product.is_organic,
+                quantity=item.quantity,
+            )
+            for item in order.items
+        ),
+    )
+
+
 def recent_orders(db: Session, customer_id: int, now: datetime) -> list[PlacedOrder]:
     """The customer's orders from the last 30 days, as plain data for the rules."""
     orders = db.scalars(
@@ -126,21 +142,7 @@ def recent_orders(db: Session, customer_id: int, now: datetime) -> list[PlacedOr
         .where(Order.customer_id == customer_id, Order.created_at >= now - WINDOW)
         .options(selectinload(Order.items).selectinload(OrderItem.product))
     ).all()
-    return [
-        PlacedOrder(
-            subtotal_cents=order.subtotal_cents,
-            lines=tuple(
-                Line(
-                    category=item.product.category,
-                    brand=item.product.brand,
-                    is_organic=item.product.is_organic,
-                    quantity=item.quantity,
-                )
-                for item in order.items
-            ),
-        )
-        for order in orders
-    ]
+    return [as_placed(order) for order in orders]
 
 
 @dataclass(frozen=True)

@@ -1,11 +1,32 @@
 {% extends "base.html" %}
 {% block title %}Order confirmed · PantryRun{% endblock %}
-{# Order Confirmation Viewed triggers the survey; its properties drive the survey's audience filter. #}
 {% block page_data -%}
-  data-amp-page="order-confirmation" data-amp-props='{{ {"order_id": order.id, "loyalty_member": true, "holdout_group": holdout_group} | tojson }}'
+  data-amp-page="order-confirmation" data-amp-props='{{ {"order_id": order.id, "loyalty_member": is_member, "holdout_group": holdout_group} | tojson }}'
 {%- endblock %}
 {% block content %}
+  {#
+    Members outside the holdout get Amplitude's 1-5 star survey here, triggered by Order
+    Confirmation Viewed (its loyalty_member and holdout_group properties are the audience).
+    A 5-star rating runs the claim_reward callback in analytics.js, which issues 10% off a
+    later order and reloads this page to show the code.
+  #}
   <h1>Thanks, your order is in</h1>
+  {% if reward_state == "claimed" %}
+    <p class="flash">
+      Thanks for the 5 stars. Your reward: {{ reward_text }} ·
+      {# amp-mask: an unused code works like a credential. #}
+      code <strong class="amp-mask">{{ reward.code }}</strong> ·
+      {% if reward.redeemed_at %}used{% else %}choose it from the Discount code list at checkout{% endif %}
+    </p>
+  {% elif reward_state == "guest" %}
+    {% if is_member %}
+      <p class="note">Ordered as a guest. It's in your account now; rate your next order to earn a reward.</p>
+    {% else %}
+      <p class="note">Ordered as a guest.
+        <a href="/signup?next=/orders/{{ order.id }}">Join PantryRun Perks</a> to earn rewards on your next orders;
+        this order is added to your account.</p>
+    {% endif %}
+  {% endif %}
   <p>Order number <strong>{{ order.id }}</strong></p>
   <dl class="summary">
     <dt>Delivery</dt><dd>{{ slot.slot_date.strftime("%A %d %B") }}, {{ slot.slot_window }}</dd>
@@ -23,5 +44,5 @@
       {% endfor %}
     </tbody>
   </table>
-  <p><a href="/products">Keep shopping</a> · <a href="/rewards">My Rewards</a></p>
+  <p><a href="/products">Keep shopping</a>{% if is_member %} · <a href="/rewards">My Rewards</a>{% endif %}</p>
 {% endblock %}

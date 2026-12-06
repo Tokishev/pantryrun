@@ -54,7 +54,7 @@ User properties, set from the server: `loyalty_member`, `holdout_group`, `signup
 
 | What | Link | Write-up |
 | --- | --- | --- |
-| Dashboard | [Where do shoppers drop off, and does the reward bring them back?](https://app.amplitude.com/analytics/morning-waterfall-820600/dashboard/a1mzz870) | [INVESTIGATION.md](docs/INVESTIGATION.md) |
+| Dashboard | [Checkout drop-off and reward impact](https://app.amplitude.com/analytics/morning-waterfall-820600/dashboard/a1mzz870) | [INVESTIGATION.md](docs/INVESTIGATION.md) |
 | Survey | [Post-order star rating](https://app.amplitude.com/guides-surveys/morning-waterfall-820600/surveys/922127/114453) (test mode, see below) | [SURVEY.md](docs/SURVEY.md) |
 | Session replay | [Delivery-slot drop-off](https://app.amplitude.com/analytics/morning-waterfall-820600/session-replay/project/922127/search/replay?sessionReplayId=773f5fd8-c6e2-426e-bff8-37f3db4f9b45%2F1796333211329) | [SESSION_REPLAY.md](docs/SESSION_REPLAY.md) |
 

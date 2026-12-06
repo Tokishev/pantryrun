@@ -1,6 +1,6 @@
 # Investigation: where do shoppers drop off, and does the reward bring them back?
 
-Answered on the [Amplitude dashboard](https://app.amplitude.com/analytics/morning-waterfall-820600/dashboard/a1mzz870). Numbers are from 4 December 2026, last 30 days, per user.
+Answered on the [Amplitude dashboard](https://app.amplitude.com/analytics/morning-waterfall-820600/dashboard/a1mzz870). Numbers are from 4 December 2026, last 30 days, per user. Chart numbers are the dashboard's current ones (rebuilt 6 December 2026).
 
 **The data is simulated** and the delivery-slot flaw was planted, to demonstrate the method. The numbers illustrate it; they aren't real behaviour.
 
@@ -30,9 +30,9 @@ Chart 1, the [main funnel](TRACKING_PLAN.md#funnel):
 | Delivery Slot Selected | 54 | **70%: the biggest drop** |
 | Order Completed | 54 | 100% |
 
-**23 of 77 shoppers (30%) who started checkout left at the delivery slot step.** Chart 2 splits that step by `is_same_day`: all 54 who chose a slot chose a later day, because every same-day slot was full.
+**23 of 77 shoppers (30%) who started checkout left at the delivery slot step.** Split by `is_same_day`, all 54 who chose a slot chose a later day, because every same-day slot was full. Chart 2 now isolates the slot page itself (Delivery Options Viewed → Delivery Slot Selected).
 
-The sign-up gate (chart 7 until 6 December): 21 guests started checkout, all 21 joined, 16 chose a slot. Nobody stopped at the gate, by construction: every simulated persona that reached checkout joined. It only covers 4 December, when `is_member` was added to `Checkout Started`. *The gate was removed on 6 December: guests now check out without an account, and Order Completed carries `is_member`, so the same question becomes "how many guest orders, and how many of those shoppers join afterwards?" That is chart 7 now.*
+The sign-up gate (charted until 6 December): 21 guests started checkout, all 21 joined, 16 chose a slot. Nobody stopped at the gate, by construction: every simulated persona that reached checkout joined. It only covers 4 December, when `is_member` was added to `Checkout Started`. *The gate was removed on 6 December: guests now check out without an account, and Order Completed carries `is_member`, so the same question becomes "how many guest orders, and how many of those shoppers join afterwards?" That is chart 3 now.*
 
 ## 2. Why: the replay
 
@@ -44,15 +44,15 @@ Measured as planned in [SURVEY.md](SURVEY.md#how-we-measure-it).
 
 | Question | Result |
 | --- | --- |
-| Does the loop complete? (chart 3) | Yes: 56 ordered → 16 answered (29%) → 15 claimed a reward → 5 redeemed it (33% of claimed) |
-| Does it lift second orders? (chart 4) | **Not measurable yet.** 50 members outside the holdout and 6 in it have ordered, all on 3–4 December, so nobody has had a day to come back. The 5 redemptions were same-day orders, which day-based retention doesn't count. |
-| Do members want what they buy? (charts 5 and 6) | Answers: meat and seafood 5, organic 5, family shops 4, Essentials 1. Segments: organic 21, store-brand 17, plant-based 16, family 15, meat and seafood 1. |
+| Does the loop complete? (chart 4) | Yes: 56 ordered → 16 answered (29%) → 15 claimed a reward → 5 redeemed it (33% of claimed) |
+| Does it lift second orders? (chart 7) | **Not measurable yet.** 50 members outside the holdout and 6 in it have ordered, all on 3–4 December, so nobody has had a day to come back. The 5 redemptions were same-day orders, which day-based retention doesn't count. |
+| Do members want what they buy? (chart 6, and the earlier survey's answers) | Answers: meat and seafood 5, organic 5, family shops 4, Essentials 1. Segments: organic 21, store-brand 17, plant-based 16, family 15, meat and seafood 1. |
 
 **Say vs buy:** 5 members asked for meat and seafood, but only 1 holds that segment, because it needs meat in 2 separate orders ([SEGMENTS.md](SEGMENTS.md)) and most shoppers have ordered once. Since the reward follows the segment, those first-time shoppers get a reward for something else.
 
-The holdout is a handful of simulated members, so any difference would illustrate the method, not prove it. With real traffic, read chart 4 after a full 30-day reward cycle.
+The holdout is a handful of simulated members, so any difference would illustrate the method, not prove it. With real traffic, read chart 7 after a full 30-day reward cycle.
 
-*Since 6 December the survey is a 1–5 star rating ([SURVEY.md](SURVEY.md)): 1 star asks what went wrong, 5 stars earns 10% off. Results above are from the earlier reward survey and the charts that measured it; on the dashboard, chart 3 now follows confirmation → rating → 5 stars → reward → redemption, and chart 6 shows the star ratings. The same holdout comparison (chart 4) applies. Every member order also earns a basket reward again (`Discount Issued`, `source` = `basket`), holdout included, so chart 3 filters on `source` = `survey`.*
+*Since 6 December the survey is a 1–5 star rating ([SURVEY.md](SURVEY.md)): 1 star asks what went wrong, 5 stars earns 10% off. Results above are from the earlier reward survey and the charts that measured it; on the dashboard, chart 4 now follows confirmation → rating → 5 stars → reward → redemption, and chart 5 shows the star ratings. The same holdout comparison (chart 7) applies. Every member order also earns a basket reward again (`Discount Issued`, `source` = `basket`), holdout included, so chart 4 counts only `source` = `survey` rewards.*
 
 ## Recommendations
 

@@ -1,8 +1,8 @@
 # Post-order star rating
 
-[Survey 114453](https://app.amplitude.com/guides-surveys/morning-waterfall-820600/surveys/922127/114453). After an order, PantryRun Perks members rate their experience from 1 to 5 stars. 1 star asks what went wrong; 5 stars offers 10% off their next order.
+[Survey 114453](https://app.amplitude.com/guides-surveys/morning-waterfall-820600/surveys/922127/114453). After an order, PantryRun Perks members rate their experience from 1 to 5 stars. 1 star asks what went wrong; 5 stars offers 10% off their next order, on top of the basket reward every member order earns.
 
-It replaces [survey 114262](https://app.amplitude.com/guides-surveys/morning-waterfall-820600/surveys/922127/114262) (6 December 2026), which asked which reward they wanted and paired it with a reward per order. That was more logic than the question needed. Amplitude doesn't allow a survey's questions to change once it has responses, so the rating is a new survey.
+It replaces [survey 114262](https://app.amplitude.com/guides-surveys/morning-waterfall-820600/surveys/922127/114262) (6 December 2026), which asked which reward they wanted. That was more logic than the question needed. Amplitude doesn't allow a survey's questions to change once it has responses, so the rating is a new survey.
 
 **Why after checkout:** the order has just happened, so the rating is about this experience, not a memory of it. Unhappy shoppers say why while it's fresh; happy ones get a reason to come back.
 
@@ -29,10 +29,12 @@ Amplitude records the answers on `[Guides-Surveys] Survey Submitted`.
 
 ## How the reward works
 
+Every member order already earns a **basket reward**, issued with the order whether or not they rate it (`source` = `basket`, [SEGMENTS.md](SEGMENTS.md#basket-reward)). The survey adds a second one:
+
 1. "Claim 10% off" runs `claim_reward` in `analytics.js`. It posts to `/orders/<id>/reward` with the CSRF token and the browser's device and session IDs in headers.
-2. The server issues one reward per order (a double click returns the same one) and records `Discount Issued`, in the same browser session. The page reloads and shows the code.
-3. Rewards never apply on their own. At checkout the member picks the code from the **Discount code** drop-down; the order then records `Discount Redeemed`.
-4. Guests aren't shown the survey and can't claim: guest orders never earn a reward.
+2. The server issues one survey reward per order (a double click returns the same one) and records `Discount Issued` with `source` = `survey`, in the same browser session. The page reloads and shows the code under the basket reward's.
+3. Rewards never apply on their own. At checkout the member picks one code from the **Discount code** drop-down, which lists both kinds; the order then records `Discount Redeemed`.
+4. Guests aren't shown the survey and can't claim: guest orders earn neither reward. The holdout still gets basket rewards; only the survey is withheld.
 
 **Trust:** the app never sees the rating, because answers go to Amplitude, not to PantryRun. Only the 5-star step's button calls the claim, but the server can't check that it came from a 5-star answer. Fine for a demo. In production, the server would confirm the rating first, for example from the survey's responses in Amplitude, or the rating would be collected by the app itself and sent to Amplitude as an event.
 
@@ -44,8 +46,8 @@ All from events already tracked, per user.
 | --- | --- |
 | How do members rate orders? | `Survey Submitted`, broken down by the rating |
 | What goes wrong? | 1-star answers' text, and their sessions in Session Replay |
-| Does the reward loop complete? | Funnel: Order Confirmation Viewed (member) → Survey Submitted → Discount Issued → Discount Redeemed, 30-day window |
-| **Does it bring members back?** | Retention: Order Completed → Order Completed, 30 days, by `holdout_group`. It works if the rated group's second-order rate beats the holdout's. |
+| Does the reward loop complete? | Funnel: Order Confirmation Viewed (member) → Survey Submitted → Discount Issued (`source` = `survey`) → Discount Redeemed, 30-day window |
+| **Does it bring members back?** | Retention: Order Completed → Order Completed, 30 days, by `holdout_group`. It works if the rated group's second-order rate beats the holdout's. Both groups get basket rewards, so the difference is the survey's. |
 | Who rates low? | Ratings against `segments` and `is_first_order` |
 
 ## Built through the API and the UI

@@ -1,9 +1,10 @@
 """Checkout: review, delivery slot, fake payment, the confirmation and its reward.
 
-Guests can check out too. Members also pick a discount code at review. On the confirmation
-page, members outside the holdout get a 1-5 star survey (Amplitude Guides and Surveys); a 5
-star rating offers 10% off a later order, claimed through POST /orders/<id>/reward. A
-guest's orders are remembered in the session, so joining or logging in here attaches them.
+Guests can check out too. Members also pick one of their rewards from a drop-down at review.
+Every member order earns a basket reward, shown on the confirmation page. There, members
+outside the holdout also get a 1-5 star survey (Amplitude Guides and Surveys); a 5-star
+rating offers 10% off a later order, claimed through POST /orders/<id>/reward. A guest's
+orders are remembered in the session, so joining or logging in here attaches them.
 
 Payment is fake. Only public test card numbers are accepted, and card details are never
 stored or logged. The payment form comes pre-filled with a made-up address and a random test
@@ -25,10 +26,12 @@ from app.db import DbSession
 from app.models import DeliverySlot, Order, utcnow
 from app.services.cart import cart_lines, get_cart_id
 from app.services.discounts import (
+    BASKET,
+    SURVEY,
     can_earn_reward,
     chosen_discount,
     describe,
-    issue_discount,
+    issue_survey_reward,
     reward_for_order,
     unused_discounts,
 )
@@ -268,15 +271,17 @@ def viewable_order(request: Request, db: DbSession, order_id: int) -> Order:
     raise HTTPException(status_code=404)
 
 
-def reward_state(request: Request, db: DbSession, order: Order) -> dict:
-    """What the confirmation page shows about this order's reward."""
+def rewards_for(request: Request, db: DbSession, order: Order) -> dict:
+    """What the confirmation page shows about this order's rewards: (discount, description)
+    pairs, or None for a reward the order didn't earn."""
     customer = current_customer(request, db)
     if not can_earn_reward(order, customer):
-        return {"reward_state": "guest" if order.is_guest else None}
-    issued = reward_for_order(db, order)
-    if issued is not None:
-        return {"reward_state": "claimed", "reward": issued, "reward_text": describe(issued)}
-    return {"reward_state": None}
+        return {"basket_reward": None, "survey_reward": None}
+    shown = {}
+    for name, source in (("basket_reward", BASKET), ("survey_reward", SURVEY)):
+        discount = reward_for_order(db, order, source)
+        shown[name] = (discount, describe(discount)) if discount else None
+    return shown
 
 
 @router.get("/orders/{order_id}")
@@ -290,13 +295,13 @@ def confirmation(request: Request, db: DbSession, order_id: int):
         slot=db.get(DeliverySlot, order.slot_id),
         is_member=customer is not None,
         holdout_group=customer.holdout_group if customer else False,
-        **reward_state(request, db, order),
+        **rewards_for(request, db, order),
     )
 
 
 @router.post("/orders/{order_id}/reward")
 def claim_reward(request: Request, db: DbSession, amp: Amp, order_id: int):
-    """The survey's 5-star step: issue this order's 10% reward (Discount Issued).
+    """The survey's 5-star step: issue this order's 10% survey reward (Discount Issued).
 
     analytics.js calls this from the survey's claim_reward callback, with the CSRF token and
     the browser's IDs in headers. The app can't see the rating itself (answers go to
@@ -305,5 +310,5 @@ def claim_reward(request: Request, db: DbSession, amp: Amp, order_id: int):
     order = viewable_order(request, db, order_id)
     if not can_earn_reward(order, customer):
         raise HTTPException(status_code=403, detail="Only members' own orders earn a reward.")
-    discount = issue_discount(db, customer, order, amp, utcnow())
+    discount = issue_survey_reward(db, customer, order, amp, utcnow())
     return JSONResponse({"code": discount.code, "description": describe(discount)})

@@ -52,7 +52,7 @@ Measured as planned in [SURVEY.md](SURVEY.md#how-we-measure-it).
 
 The holdout is a handful of simulated members, so any difference would illustrate the method, not prove it. With real traffic, read chart 4 after a full 30-day reward cycle.
 
-*Since 6 December the survey is a 1–5 star rating ([SURVEY.md](SURVEY.md)): 1 star asks what went wrong, 5 stars earns 10% off. Results above are from the earlier reward survey and the charts that measured it; on the dashboard, chart 3 now follows confirmation → rating → 5 stars → reward → redemption, and chart 6 shows the star ratings. The same holdout comparison (chart 4) applies.*
+*Since 6 December the survey is a 1–5 star rating ([SURVEY.md](SURVEY.md)): 1 star asks what went wrong, 5 stars earns 10% off. Results above are from the earlier reward survey and the charts that measured it; on the dashboard, chart 3 now follows confirmation → rating → 5 stars → reward → redemption, and chart 6 shows the star ratings. The same holdout comparison (chart 4) applies. Every member order also earns a basket reward again (`Discount Issued`, `source` = `basket`), holdout included, so chart 3 filters on `source` = `survey`.*
 
 ## Recommendations
 

@@ -1,6 +1,6 @@
 # PantryRun
 
-A small grocery delivery web app instrumented end to end with Amplitude. Shoppers browse and check out as guests or as PantryRun Perks members, pick a delivery slot and order. After each order, members rate their experience from 1 to 5 stars in an Amplitude survey: 1 star asks what went wrong, 5 stars earns 10% off the next order. Guest orders join the shopper's profile if they sign up afterwards.
+A small grocery delivery web app instrumented end to end with Amplitude. Shoppers browse and check out as guests or as PantryRun Perks members, pick a delivery slot and order. Every member order earns a reward matched to its basket (10% off organic produce, free delivery, and so on). Members also rate the order from 1 to 5 stars in an Amplitude survey: 1 star asks what went wrong, 5 stars earns a second reward, 10% off the next order. Guest orders join the shopper's profile if they sign up afterwards.
 
 ![PantryRun search results](docs/screenshot.png)
 
@@ -39,7 +39,7 @@ What a shopper **sees or attempts** is tracked in the browser. What the business
 
 | Browser | Server |
 | --- | --- |
-| Product Searched, Product List Viewed, Cart Item Added, Checkout Started, Delivery Options Viewed, Delivery Slot Selected, Order Confirmation Viewed, Discount Declined | Loyalty Account Created, Signed In, Order Completed, Segments Updated, Discount Issued, Discount Redeemed |
+| Product Searched, Product List Viewed, Cart Item Added, Checkout Started, Delivery Options Viewed, Delivery Slot Selected, Order Confirmation Viewed | Loyalty Account Created, Signed In, Order Completed, Segments Updated, Discount Issued, Discount Redeemed |
 
 User properties, set from the server: `loyalty_member`, `holdout_group`, `signup_date`, `segments`, `top_affinity`, `orders_30d`. Full plan with properties and reasons: [TRACKING_PLAN.md](docs/TRACKING_PLAN.md).
 
@@ -64,10 +64,10 @@ User properties, set from the server: `loyalty_member`, `holdout_group`, `signup
 - **SQLite, no migration tool.** Enough for one process. `upgrade()` in `app/db.py` brings an older database (the demo's volume) up to date at startup; with Postgres this becomes Alembic.
 - **Segments computed in the app**, to keep the server-side logic visible ([SEGMENTS.md](docs/SEGMENTS.md)).
 - **Guest checkout.** Anyone can order without an account; guests earn no reward. Their events carry the browser's device ID, and Order Completed has `is_member` = false. If they join on the same device, Amplitude merges those events into the member's profile and the app attaches the guest orders to the account. A guest who joins on another device stays unmatched; matching by email would need a stored email on guest orders, which the app avoids.
-- **One simple reward: 5 stars earns 10% off.** Earlier versions matched each reward to the basket and offered it in a pop-up; the rating is simpler to explain and to measure. Segments are still computed, for analysis.
+- **Two rewards, kept apart.** The basket reward comes with every member order, so it rewards buying; the survey reward comes only with 5 stars, so it rewards the rating. Each has its own code and `source` (`basket` or `survey`) on Discount Issued, so the survey's effect can be measured without the basket reward muddying it. The basket reward follows what that one order leans towards, not the 30-day segments, so a first order already gets a matched reward.
 - **The server trusts the 5-star claim.** Survey answers go to Amplitude, not the app, so the server can't check the rating behind a claim. In production it would confirm the rating first (see [SURVEY.md](docs/SURVEY.md#how-the-reward-works)).
 - **The survey runs in test mode, not published.** The Amplitude project is on the free Starter plan, and publishing a survey asks for an upgrade to Plus. In test mode the survey works fully, but only for browsers listed as testers (by Amplitude device ID), so it is shown live in the demo walkthrough rather than to every visitor. Publishing it is one click once the plan allows ([SURVEY.md](docs/SURVEY.md#test-mode-not-published)).
-- **Rewards are opt-in twice.** The member claims the reward in the survey, and it's used only when they pick its code at checkout.
+- **Rewards never apply on their own.** The member picks one code from the **Discount code** drop-down at checkout, which lists every unused reward of both kinds; one reward per order.
 - **Same-day slots are always full.** The seed books every same-day slot. The delivery page used to lead with them in tall buttons and push open slots below the fold (the flaw in the Session Replay investigation); it now shows every day the same way, with today's full slots greyed out.
 - **Simulated data.** Traffic comes from `scripts/simulate_shoppers.py` (five personas, real headless Chromium). Rates illustrate the method, not real behaviour.
 - **Plain forms, no front-end framework**, so all browser tracking lives in one file, `app/static/js/analytics.js`.

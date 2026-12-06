@@ -98,7 +98,9 @@ def segment_profile(customer: Customer, amp: AmpIds, segments, top_affinity: str
 
 
 def discount_issued(discount: Discount, customer: Customer, amp: AmpIds):
-    """Reward measurement: the member rated the order 5 stars and claimed 10% off."""
+    """Reward measurement: an order earned a reward. source "basket": every member order,
+    matched to its basket (category). source "survey": the member rated it 5 stars and
+    claimed 10% off."""
     return _row(
         "Discount Issued",
         f"discount-issued-{discount.id}",
@@ -107,6 +109,7 @@ def discount_issued(discount: Discount, customer: Customer, amp: AmpIds):
         event_properties={
             "discount_id": discount.id,
             "order_id": discount.order_id,
+            "category": discount.category,
             "percent_off": discount.percent_off,
             "source": discount.source,
         },

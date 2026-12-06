@@ -14,14 +14,16 @@ flowchart LR
     A["Product Searched<br/>or Product List Viewed"] --> B[Cart Item Added] --> C[Checkout Started]
     C --> D[Delivery Options Viewed] --> E[Delivery Slot Selected] --> F[Order Completed]
     F --> H[Order Confirmation Viewed]
+    F -- members --> J0["Discount Issued<br/>(basket)"] --> K
     H -- members --> I["Survey Submitted: 1-5 stars<br/>(Guides and Surveys)"]
-    I -- 5 stars --> J[Discount Issued] --> K[Discount Redeemed]
+    I -- 5 stars --> J["Discount Issued<br/>(survey)"] --> K[Discount Redeemed]
     H -. guests .-> G["Loyalty Account Created<br/>(the order joins the profile)"]
 ```
 
 - **Main funnel:** (Product Searched **or** Product List Viewed) → Cart Item Added → Checkout Started → Delivery Options Viewed → Delivery Slot Selected → Order Completed. Ordered, within one hour, per user.
 - **Guests:** anyone can check out without an account. A guest's events carry only the browser's device ID; Order Completed has `is_member` = false. If they join afterwards (Loyalty Account Created with `signup_source` = `order_confirmation` or `checkout`) on the same device, Amplitude merges that device's earlier events, guest order included, into the member's profile, and the app attaches the order to their account.
-- **Rating and reward loop:** Order Confirmation Viewed (member, not holdout) → `[Guides-Surveys] Survey Submitted` (1–5 stars) → Discount Issued (5 stars, claimed) → Discount Redeemed (chosen at checkout). 1-star answers carry written feedback. Second-order rate is compared by `holdout_group`.
+- **Basket reward:** every member order records Discount Issued (`source` = `basket`) right after Order Completed, matched to that basket.
+- **Rating and reward loop:** Order Confirmation Viewed (member, not holdout) → `[Guides-Surveys] Survey Submitted` (1–5 stars) → Discount Issued (`source` = `survey`, 5 stars, claimed) → Discount Redeemed (chosen at checkout). 1-star answers carry written feedback. Second-order rate is compared by `holdout_group`.
 
 ## Browser events
 
@@ -48,7 +50,7 @@ Built in `app/analytics/events.py` and written to the outbox in the same transac
 | Loyalty Account Created | Account | A shopper joins | `signup_source` (`checkout`, `order_confirmation` or `header`) | `loyalty-account-created-<customer id>` | Merges anonymous browsing into the member's profile |
 | Signed In | Account | A member logs in | `method` (string) | `signed-in-<uuid>` | Links a new device to the profile |
 | Order Completed | Checkout | An order commits, guest or member (guests: no user ID, the browser's device ID) | `order_id` (number), `revenue` (number), `item_count` (number), `delivery_fee` (number), `discount_id` (number), `discount_amount` (number), `is_first_order` (boolean), `is_member` (boolean) | `order-completed-<order id>` | Funnel end; revenue source of truth, immune to ad blockers |
-| Discount Issued | Loyalty | A member rates an order 5 stars in the survey and presses "Claim 10% off" (one per order) | `discount_id` (number), `order_id` (number), `percent_off` (number), `source` (`survey`) | `discount-issued-<discount id>` | Reward loop: how many 5-star ratings turn into a reward |
+| Discount Issued | Loyalty | A member order commits (`basket`), or a member rates an order 5 stars and presses "Claim 10% off" (`survey`). At most one of each per order | `discount_id` (number), `order_id` (number), `category` (string: the segment it matches, or `general`), `percent_off` (number; 0 for a free item or free delivery), `source` (`basket` or `survey`) | `discount-issued-<discount id>` | Which rewards orders earn, and how many 5-star ratings turn into a reward |
 | Discount Redeemed | Loyalty | An order is placed with a reward the member chose from the checkout drop-down | `discount_id` (number), `order_id` (number), `amount_off` (number) | `discount-redeemed-<discount id>` | Did the reward bring them back? |
 | Segments Updated | Loyalty | A member's segments change | `segments`, `segments_added`, `segments_removed` (string arrays) | `segments-updated-<uuid>` | Audit trail of segment changes |
 
@@ -61,7 +63,7 @@ Set from the server with Identify.
 | Property | Type | Example | Set when | Why |
 | --- | --- | --- | --- | --- |
 | `loyalty_member` | boolean | `true` | Sign-up | Members vs guests in every chart |
-| `holdout_group` | boolean | `false` | Sign-up (10% at random are `true`) | Control group that never sees the survey, so never gets the reward |
+| `holdout_group` | boolean | `false` | Sign-up (10% at random are `true`) | Control group that never sees the survey, so never gets the survey reward (basket rewards still apply) |
 | `signup_date` | string | `2026-12-03` | Sign-up, once | Cohorts by tenure |
 | `segments` | string array | `["organic_buyer"]` | After each member order, when guest orders join a new account, and nightly when they change | Who a member is now ([SEGMENTS.md](SEGMENTS.md)) |
 | `top_affinity` | string | `organic_buyer` | Same | The member's strongest segment this month |

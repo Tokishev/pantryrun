@@ -5,22 +5,28 @@
 {%- endblock %}
 {% block content %}
   {#
-    Members outside the holdout get Amplitude's 1-5 star survey here, triggered by Order
-    Confirmation Viewed (its loyalty_member and holdout_group properties are the audience).
-    A 5-star rating runs the claim_reward callback in analytics.js, which issues 10% off a
-    later order and reloads this page to show the code.
+    Every member order earns a basket reward (issued with the order). Members outside the
+    holdout also get Amplitude's 1-5 star survey here, triggered by Order Confirmation Viewed
+    (its loyalty_member and holdout_group properties are the audience). A 5-star rating runs
+    the claim_reward callback in analytics.js, which issues 10% off a later order and reloads
+    this page to show it. Rewards are used by picking them from the Discount code list at
+    checkout.
   #}
   <h1>Thanks, your order is in</h1>
-  {% if reward_state == "claimed" %}
+  {% macro reward_line(label, reward) %}
+    {% set discount, description = reward %}
     <p class="flash">
-      Thanks for the 5 stars. Your reward: {{ reward_text }} ·
+      {{ label }} {{ description }} ·
       {# amp-mask: an unused code works like a credential. #}
-      code <strong class="amp-mask">{{ reward.code }}</strong> ·
-      {% if reward.redeemed_at %}used{% else %}choose it from the Discount code list at checkout{% endif %}
+      code <strong class="amp-mask">{{ discount.code }}</strong> ·
+      {% if discount.redeemed_at %}used{% else %}choose it from the Discount code list at checkout{% endif %}
     </p>
-  {% elif reward_state == "guest" %}
+  {% endmacro %}
+  {% if basket_reward %}{{ reward_line("This order earned you", basket_reward) }}{% endif %}
+  {% if survey_reward %}{{ reward_line("Thanks for the 5 stars. Your reward:", survey_reward) }}{% endif %}
+  {% if order.is_guest %}
     {% if is_member %}
-      <p class="note">Ordered as a guest. It's in your account now; rate your next order to earn a reward.</p>
+      <p class="note">Ordered as a guest. It's in your account now; your next orders earn rewards.</p>
     {% else %}
       <p class="note">Ordered as a guest.
         <a href="/signup?next=/orders/{{ order.id }}">Join PantryRun Perks</a> to earn rewards on your next orders;

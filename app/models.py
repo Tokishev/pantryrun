@@ -85,18 +85,20 @@ class DeliverySlot(Base):
 
 
 class Discount(Base):
-    """A reward a member accepted on an order's confirmation page, for a later order."""
+    """A reward a member's order earned, for a later order (services/discounts.py)."""
 
     __tablename__ = "discounts"
+    # At most one reward of each source per order, so a double click can't make two.
+    __table_args__ = (UniqueConstraint("order_id", "source", name="uq_discounts_order_source"),)
 
     id: Mapped[int] = mapped_column(primary_key=True)
     code: Mapped[str] = mapped_column(String(20), unique=True)
     customer_id: Mapped[int] = mapped_column(ForeignKey("customers.id"))
-    # The order that earned it: one reward per order. Unique, so a double click can't make two.
-    order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id"), unique=True)
-    category: Mapped[str] = mapped_column(String(40))  # that order's leaning, or "general"
+    # The order that earned it. Empty on rewards issued before 6 December 2026.
+    order_id: Mapped[int | None] = mapped_column(ForeignKey("orders.id"))
+    category: Mapped[str] = mapped_column(String(40))  # a segment, or "general"
     percent_off: Mapped[int]
-    source: Mapped[str] = mapped_column(String(40))  # "order" (older rows: "survey")
+    source: Mapped[str] = mapped_column(String(40))  # "basket" or "survey"
     issued_at: Mapped[datetime] = mapped_column(default=utcnow)
     redeemed_at: Mapped[datetime | None]
 

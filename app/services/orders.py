@@ -2,8 +2,9 @@
 
 place_order() is idempotent: one checkout token can only ever create one order, so a
 double-clicked "Place order" or a retried request returns the order that already exists.
-Guests can order too (customer=None): no reward, no segments, and the order is attached to
-their account if they join or log in later (attach_guest_orders).
+A member's order earns a basket reward in the same transaction (issue_basket_reward). Guests
+can order too (customer=None): no reward, no segments, and the order is attached to their
+account if they join or log in later (attach_guest_orders).
 """
 
 from dataclasses import dataclass
@@ -18,7 +19,7 @@ from app.analytics.context import AmpIds
 from app.analytics.outbox import enqueue
 from app.models import CartItem, Customer, DeliverySlot, Discount, Order, OrderItem, utcnow
 from app.services.cart import cart_lines, subtotal_cents
-from app.services.discounts import chosen_discount, discount_cents
+from app.services.discounts import chosen_discount, discount_cents, issue_basket_reward
 from app.services.segments import score_segments
 
 FREE_DELIVERY_FROM_CENTS = 5000  # $50
@@ -139,13 +140,15 @@ def place_order(
         segments = (
             score_segments(db, customer, amp, utcnow(), after_order=True) if customer else None
         )
-        # The order, its items, the slot booking, the redeemed reward, the new segments and
-        # all their events commit together.
+        # The order, its items, the slot booking, the redeemed reward, the new basket reward,
+        # the new segments and all their events commit together.
         if segments is not None:
             enqueue(db, segments.profile)
         enqueue(db, events.order_completed(order, customer, amp, is_first_order))
         if price.discount:
             enqueue(db, events.discount_redeemed(price.discount, order, customer, amp))
+        if customer is not None:
+            issue_basket_reward(db, customer, order, amp, utcnow())
         if segments is not None and segments.change is not None:
             enqueue(db, segments.change)
         db.commit()

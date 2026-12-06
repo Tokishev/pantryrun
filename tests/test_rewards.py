@@ -1,6 +1,7 @@
-"""Rewards: a member who rates an order 5 stars in the survey claims 10% off a later order.
-Claiming is idempotent per order, guests never earn one, a reward applies only when chosen at
-checkout, redeeming marks it used, and each step writes its analytics events."""
+"""Rewards: every member order earns a basket reward matched to what it contains, and rating
+the order 5 stars in the survey claims 10% off as well. Each is issued once per order, guests
+earn neither, a reward applies only when chosen at checkout, redeeming marks it used, and each
+step writes its analytics events."""
 
 import re
 from datetime import date, timedelta
@@ -21,7 +22,13 @@ from app.models import (
     utcnow,
 )
 from app.services import segments
-from app.services.discounts import discount_cents, issue_discount
+from app.services.discounts import (
+    BASKET,
+    SURVEY,
+    discount_cents,
+    issue_survey_reward,
+    reward_for_order,
+)
 from app.services.orders import place_order
 from scripts.seed import seed
 from tests.helpers import csrf_from, sign_up
@@ -69,12 +76,29 @@ def buy(session, customer, cart_id, token, discount=None):
 _counter = iter(range(1, 10_000))
 
 
-def earn(session, customer, *names_and_quantities):
-    """Place an order with these items and accept its reward."""
+def order_of(session, customer, *names_and_quantities):
+    """Place an order with these items."""
     n = next(_counter)
     fill_cart(session, f"cart-earn-{n}", *names_and_quantities)
-    order = buy(session, customer, f"cart-earn-{n}", f"token-earn-{n}")
-    return issue_discount(session, customer, order, AMP, utcnow())
+    return buy(session, customer, f"cart-earn-{n}", f"token-earn-{n}")
+
+
+def earn(session, customer, *names_and_quantities):
+    """Place an order with these items and claim its 5-star reward (10% off the order)."""
+    order = order_of(session, customer, *names_and_quantities)
+    return issue_survey_reward(session, customer, order, AMP, utcnow())
+
+
+def issued_events(session, source):
+    rows = session.scalars(
+        select(AnalyticsOutbox).where(AnalyticsOutbox.event_type == "Discount Issued")
+    )
+    return [row for row in rows if row.event_properties["source"] == source]
+
+
+def count_rewards(session, source):
+    query = select(func.count()).select_from(Discount).where(Discount.source == source)
+    return session.scalar(query)
 
 
 def outbox_types(session):
@@ -84,21 +108,52 @@ def outbox_types(session):
 # --- Issuing ---------------------------------------------------------------------------------
 
 
+def test_every_member_order_earns_a_basket_reward_matched_to_its_basket(session, member):
+    expected = {
+        ("Organic Bananas", 4): (segments.ORGANIC_BUYER, 10),
+        ("Chicken Breast", 2): (segments.MEAT_SEAFOOD_LOVER, 10),
+        ("Long Grain Rice", 2): (segments.STORE_BRAND_BUYER, 0),  # a free Essentials item
+        ("Bagels", 1): (segments.GENERAL, 10),  # nothing that counts: 10% off the order
+    }
+    for basket, (category, percent) in expected.items():
+        order = order_of(session, member, basket)
+        reward = reward_for_order(session, order, BASKET)
+        assert (reward.category, reward.percent_off) == (category, percent)
+
+    # Each one's Discount Issued committed with its order, carrying the category.
+    events = issued_events(session, BASKET)
+    assert [event.event_properties["category"] for event in events] == [
+        segments.ORGANIC_BUYER,
+        segments.MEAT_SEAFOOD_LOVER,
+        segments.STORE_BRAND_BUYER,
+        segments.GENERAL,
+    ]
+
+
+def test_five_stars_adds_a_second_reward_to_the_same_order(session, member):
+    order = order_of(session, member, ("Organic Bananas", 4))
+    survey = issue_survey_reward(session, member, order, AMP, utcnow())
+
+    basket = reward_for_order(session, order, BASKET)
+    assert basket.code != survey.code
+    assert (basket.category, survey.category) == (segments.ORGANIC_BUYER, segments.GENERAL)
+
+
 def test_claiming_twice_returns_the_same_discount_and_one_event(session, member):
     fill_cart(session, "cart-1", ("Bagels", 1))
     order = buy(session, member, "cart-1", "token-1")
 
-    first = issue_discount(session, member, order, AMP, utcnow())
-    second = issue_discount(session, member, order, AMP, utcnow())
+    first = issue_survey_reward(session, member, order, AMP, utcnow())
+    second = issue_survey_reward(session, member, order, AMP, utcnow())
 
     assert first.id == second.id
     assert first.order_id == order.id
-    assert outbox_types(session).count("Discount Issued") == 1
-    issued = session.scalars(select(AnalyticsOutbox)).all()[-1]
+    [issued] = issued_events(session, SURVEY)
     assert issued.insert_id == f"discount-issued-{first.id}"
     assert issued.event_properties == {
         "discount_id": first.id,
         "order_id": order.id,
+        "category": "general",
         "percent_off": 10,
         "source": "survey",
     }
@@ -111,10 +166,16 @@ def test_every_order_earns_its_own_discount(session, member):
     assert len({first.id, second.id, third.id}) == 3
 
 
-def test_every_reward_is_10_percent_off_the_order_whatever_was_bought(session, member):
+def test_the_survey_reward_is_10_percent_off_the_order_whatever_was_bought(session, member):
     for basket in (("Organic Bananas", 4), ("Chicken Breast", 2), ("Bagels", 1)):
         reward = earn(session, member, basket)
         assert (reward.category, reward.percent_off) == (segments.GENERAL, 10)
+
+
+def test_guest_orders_earn_no_basket_reward(session, member):
+    fill_cart(session, "cart-guest", ("Organic Bananas", 4))
+    buy(session, None, "cart-guest", "token-guest")
+    assert session.scalar(select(func.count()).select_from(Discount)) == 0
 
 
 # --- What each reward is worth ---------------------------------------------------------------
@@ -178,8 +239,10 @@ def test_a_chosen_discount_is_redeemed_and_recorded(session, member):
     assert order.discount_id == discount.id
     assert order.discount_cents == 109
     assert order.total_cents == 1098 + 799 - 109
-    assert outbox_types(session)[-2:] == ["Order Completed", "Discount Redeemed"]
-    redeemed = session.scalars(select(AnalyticsOutbox)).all()[-1]
+    redeemed = session.scalars(
+        select(AnalyticsOutbox).where(AnalyticsOutbox.event_type == "Discount Redeemed")
+    ).one()
+    assert redeemed.insert_id == f"discount-redeemed-{discount.id}"
     assert redeemed.event_properties == {
         "discount_id": discount.id,
         "order_id": order.id,
@@ -271,12 +334,17 @@ def claim(client, url):
     return client.post(url + "/reward", headers=headers, follow_redirects=False)
 
 
-def test_confirmation_page_has_no_pop_up_and_tells_the_survey_who_to_ask(client, session):
+def test_confirmation_page_shows_the_basket_reward_and_tells_the_survey_who_to_ask(
+    client, session, monkeypatch
+):
+    monkeypatch.setattr("app.auth.pick_holdout", lambda: False)  # sign-up picks 10% at random
     seed(session, date.today())
     sign_up(client, "rated@example.test")
     page = client.get(order_on_site(client, session)).text.replace("&#34;", '"')
 
-    assert "reward-offer" not in page and "data-amp-form" not in page.split("<main")[1]
+    basket = session.scalar(select(Discount).where(Discount.source == BASKET))
+    assert "This order earned you 10% off your order" in page and basket.code in page
+    assert "data-amp-form" not in page.split("<main")[1]  # no pop-up or form of our own
     # The survey's audience: Order Confirmation Viewed's properties.
     assert '"loyalty_member": true' in page and '"holdout_group": false' in page
 
@@ -294,12 +362,11 @@ def test_five_stars_claims_10_percent_once_per_order(client, session):
         page = client.get(url).text
         assert "Thanks for the 5 stars" in page and response.json()["code"] in page
 
-    assert session.scalar(select(func.count()).select_from(Discount)) == 2
-    assert outbox_types(session).count("Discount Issued") == 2
-    issued = session.scalars(
-        select(AnalyticsOutbox).where(AnalyticsOutbox.event_type == "Discount Issued")
-    ).first()
-    assert issued.device_id == "browser-device-123"  # joins the browser's session
+    assert count_rewards(session, SURVEY) == 2
+    assert count_rewards(session, BASKET) == 2  # one with each order
+    issued = issued_events(session, SURVEY)
+    assert len(issued) == 2
+    assert issued[0].device_id == "browser-device-123"  # joins the browser's session
 
 
 def test_claiming_needs_the_csrf_header(client, session):
@@ -307,7 +374,7 @@ def test_claiming_needs_the_csrf_header(client, session):
     sign_up(client, "nocsrf@example.test")
     url = order_on_site(client, session)
     assert client.post(url + "/reward").status_code == 403
-    assert session.scalar(select(func.count()).select_from(Discount)) == 0
+    assert count_rewards(session, SURVEY) == 0
 
 
 def test_guests_can_order_but_earn_no_reward(client, session):
@@ -325,6 +392,7 @@ def test_guests_can_order_but_earn_no_reward(client, session):
     assert completed.user_id is None  # no profile yet: the browser's device carries it
     assert completed.device_id == "browser-device-123"
     assert completed.event_properties["is_member"] is False
+    assert session.scalar(select(func.count()).select_from(Discount)) == 0  # no basket reward
     # Claiming a reward for a guest order isn't possible: it asks them to log in.
     response = claim(client, url)
     assert response.status_code == 303 and "/login" in response.headers["location"]
@@ -352,14 +420,16 @@ def test_joining_attaches_the_guest_orders_without_a_reward(client, session):
     page = client.get(url).text  # still theirs to see, now as a member
     assert "It's in your account now" in page
     assert claim(client, url).status_code == 403  # a guest order never earns a reward
+    assert session.scalar(select(func.count()).select_from(Discount)) == 0
     created = session.scalar(
         select(AnalyticsOutbox).where(AnalyticsOutbox.event_type == "Loyalty Account Created")
     )
     assert created.event_properties == {"signup_source": "order_confirmation"}
     # The attached order counts for segments right away.
     assert "$identify" in outbox_types(session)
-    # The next order, as a member, can.
+    # The next order, as a member, earns both.
     assert claim(client, order_on_site(client, session)).status_code == 200
+    assert (count_rewards(session, BASKET), count_rewards(session, SURVEY)) == (1, 1)
 
 
 def test_other_peoples_orders_stay_private(client, session):
@@ -373,13 +443,14 @@ def test_checkout_offers_the_members_codes_and_applies_the_chosen_one(client, se
     seed(session, date.today())
     sign_up(client, "picker@example.test")
     claim(client, order_on_site(client, session))
-    discount = session.scalar(select(Discount))
+    discount = session.scalar(select(Discount).where(Discount.source == SURVEY))
+    basket = session.scalar(select(Discount).where(Discount.source == BASKET))
     page = client.get("/products").text
     product_id = page.split('name="product_id" value="')[1].split('"')[0]
     client.post("/cart/add", data={"product_id": product_id, "csrf_token": csrf_from(page)})
 
     review = client.get("/checkout").text
-    assert discount.code in review  # in the drop-down
+    assert discount.code in review and basket.code in review  # both in the drop-down
     assert "Discount applied" not in review  # nothing applies on its own
 
     chosen = client.post(

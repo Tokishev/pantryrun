@@ -50,8 +50,8 @@ flowchart TB
 | --- | --- | --- |
 | App setup | `app/main.py`, `app/config.py`, `app/db.py` | Middleware, CSRF, dispatcher start and stop; settings from env vars; SQLite with WAL and foreign keys |
 | Accounts | `app/auth.py`, `app/routes/account.py` | Argon2 passwords, signed HttpOnly session cookie, CSRF token, loyalty IDs, holdout group |
-| Shopping | `app/routes/shop.py`, `app/routes/checkout.py`, `app/services/cart.py`, `app/services/orders.py` | Search, cart, guest or member checkout, slots, fake payment, idempotent orders, the reward claim after a 5-star rating |
-| Loyalty | `app/services/segments.py`, `app/services/discounts.py` | Segment rules, the 10% reward for a 5-star rating |
+| Shopping | `app/routes/shop.py`, `app/routes/checkout.py`, `app/services/cart.py`, `app/services/orders.py` | Search, cart, guest or member checkout, slots, fake payment, idempotent orders, the survey reward claim after a 5-star rating |
+| Loyalty | `app/services/segments.py`, `app/services/discounts.py` | Segment rules; the basket reward every member order earns and the 10% reward for a 5-star rating |
 | Server analytics | `app/analytics/` | `context.py` reads the browser's IDs, `events.py` builds events, `outbox.py` stores them, `dispatcher.py` sends them |
 | Browser analytics | `app/static/js/analytics.js`, `app/templates/base.html` | The only browser tracking file; the script tags |
 | Jobs | `scripts/` | Seed data, nightly segment job, simulated shoppers |
@@ -78,7 +78,7 @@ sequenceDiagram
 
     B->>AMP: Delivery Slot Selected (Browser SDK)
     B->>A: POST /checkout/place<br/>checkout token · device and session IDs · CSRF
-    A->>D: One transaction: order, items, slot, cart, reward, segments<br/>+ outbox: Identify, Order Completed, Discount Redeemed*, Segments Updated*
+    A->>D: One transaction: order, items, slot, cart, reward, segments<br/>+ outbox: Identify, Order Completed, Discount Redeemed*, Discount Issued (basket)*, Segments Updated*
     A-->>B: Redirect to /orders/{id}
     B->>AMP: Order Confirmation Viewed, which triggers the survey
     loop Every 2 seconds
@@ -88,7 +88,7 @@ sequenceDiagram
     end
 ```
 
-\* Only when a reward is used or segments change. The Identify goes first, so `Order Completed` already carries the new segments.
+\* Only when a reward is used, the shopper is a member (basket reward), or segments change. The Identify goes first, so `Order Completed` already carries the new segments.
 
 ## The outbox
 

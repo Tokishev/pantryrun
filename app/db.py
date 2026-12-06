@@ -10,7 +10,7 @@ from sqlalchemy.pool import StaticPool
 from sqlalchemy.schema import CreateTable
 
 from app.config import settings
-from app.models import Base, Order
+from app.models import Base, Discount, Order
 
 
 def make_engine(url: str) -> Engine:
@@ -49,38 +49,38 @@ def upgrade(engine: Engine) -> None:
     demo's volume. Each step checks first, so running it again changes nothing. Real
     migrations (Alembic) come in with Postgres."""
     found = inspect(engine)
-    discount_columns = {column["name"] for column in found.get_columns("discounts")}
-    order_columns = {column["name"]: column for column in found.get_columns("orders")}
-    with engine.begin() as conn:
-        # Rewards per order (6 Dec 2026).
-        if "order_id" not in discount_columns:
-            conn.exec_driver_sql("ALTER TABLE discounts ADD COLUMN order_id INTEGER")
-            conn.exec_driver_sql(
-                "CREATE UNIQUE INDEX IF NOT EXISTS ix_discounts_order_id ON discounts (order_id)"
-            )
     # Guest checkout (6 Dec 2026): orders.customer_id may be empty, plus is_guest.
+    order_columns = {column["name"]: column for column in found.get_columns("orders")}
     if "is_guest" not in order_columns or not order_columns["customer_id"]["nullable"]:
-        _rebuild_orders(engine, [name for name in order_columns if name in Order.__table__.c])
+        _rebuild(engine, Order, list(order_columns))
+    # Rewards per order (6 Dec 2026): order_id, and one reward per order and source.
+    pair = ["order_id", "source"]
+    if not any(c["column_names"] == pair for c in found.get_unique_constraints("discounts")):
+        _rebuild(engine, Discount, [c["name"] for c in found.get_columns("discounts")])
 
 
-def _rebuild_orders(engine: Engine, kept_columns: list[str]) -> None:
-    """SQLite can't relax NOT NULL in place, so copy orders into a table of the new shape.
-    This is SQLite's documented recipe: foreign keys off (only possible outside a
-    transaction), copy, swap, check every reference still resolves, then commit."""
-    create = str(CreateTable(Order.__table__).compile(engine)).strip()
-    kept = ", ".join(kept_columns)
+def _rebuild(engine: Engine, model: type[Base], old_columns: list[str]) -> None:
+    """SQLite can't relax NOT NULL or change a unique constraint in place, so copy the table
+    into one of the new shape, keeping the columns both have. This is SQLite's documented
+    recipe: foreign keys off (only possible outside a transaction), copy, swap, check every
+    reference still resolves, then commit."""
+    table = model.__table__
+    kept = ", ".join(name for name in old_columns if name in table.c)
+    create = str(CreateTable(table).compile(engine)).strip()
     raw = engine.raw_connection()
     try:
         sqlite = raw.driver_connection
         sqlite.execute("PRAGMA foreign_keys = OFF")
         sqlite.execute("BEGIN")
-        sqlite.execute(create.replace("CREATE TABLE orders", "CREATE TABLE orders_new", 1))
-        sqlite.execute(f"INSERT INTO orders_new ({kept}) SELECT {kept} FROM orders")
-        sqlite.execute("DROP TABLE orders")
-        sqlite.execute("ALTER TABLE orders_new RENAME TO orders")
+        sqlite.execute(
+            create.replace(f"CREATE TABLE {table.name}", f"CREATE TABLE {table.name}_new", 1)
+        )
+        sqlite.execute(f"INSERT INTO {table.name}_new ({kept}) SELECT {kept} FROM {table.name}")
+        sqlite.execute(f"DROP TABLE {table.name}")
+        sqlite.execute(f"ALTER TABLE {table.name}_new RENAME TO {table.name}")
         problems = sqlite.execute("PRAGMA foreign_key_check").fetchall()
         if problems:
-            raise RuntimeError(f"Upgrading orders broke references: {problems[:5]}")
+            raise RuntimeError(f"Upgrading {table.name} broke references: {problems[:5]}")
         sqlite.execute("COMMIT")
     except Exception:
         sqlite.execute("ROLLBACK")

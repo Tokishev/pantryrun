@@ -107,6 +107,14 @@ def compute_segments(orders: list[PlacedOrder]) -> set[str]:
     return segments
 
 
+def basket_affinity(order: PlacedOrder) -> str:
+    """What one order leans towards: the segment with the most qualifying units in it (ties go
+    to the earlier segment), or "general" if nothing in it counts. Picks the basket reward."""
+    units = qualifying_units([order])
+    best = max(SEGMENT_ORDER, key=lambda name: (units[name], -SEGMENT_ORDER.index(name)))
+    return best if units[best] else GENERAL
+
+
 def top_affinity(orders: list[PlacedOrder], segments: set[str]) -> str:
     """The held segment with the most qualifying units; ties go to the earlier segment."""
     if not segments:

@@ -1,13 +1,17 @@
-"""Rewards: 10% off a later order, for members who rate their order 5 stars.
+"""Rewards for a later order. A member's order can earn two, each with its own code:
 
-- issue_discount(): the post-order survey's 5-star step calls it (through analytics.js and
-  POST /orders/<id>/reward). One reward per order; claiming again returns the same one.
-  Guest orders never earn one (can_earn_reward).
-- unused_discounts() / chosen_discount(): rewards never apply on their own. The member picks
-  one on the checkout page, and place_order() redeems it (services/orders.py).
-- discount_cents(): what a reward is worth on a given cart. New rewards are all "general"
-  (10% off the order); the other categories are rewards issued before 6 December 2026, when
-  each order's reward followed its basket. They still work until they're used.
+- Basket reward: every member order earns one, matched to what that order leans towards
+  (segments.basket_affinity): 10% off organic produce, free delivery, and so on.
+  place_order() issues it in the order's own transaction (issue_basket_reward).
+- Survey reward: 10% off the whole order, for rating the order 5 stars. The survey's 5-star
+  step claims it through analytics.js and POST /orders/<id>/reward (issue_survey_reward).
+
+Each is issued at most once per order (unique order_id + source), so a double click returns
+the same one. Guest orders earn neither (can_earn_reward).
+
+Rewards never apply on their own: the member picks one from the checkout drop-down
+(unused_discounts / chosen_discount), and place_order() redeems it. discount_cents() says
+what a reward is worth on a given cart.
 """
 
 import secrets
@@ -34,9 +38,12 @@ from app.models import (
 from app.services import segments
 
 PERCENT_OFF = 10
+BASKET = "basket"
+SURVEY = "survey"
 CODE_ALPHABET = string.ascii_uppercase + string.digits
 
-# "general" is the 5-star reward. The rest are older rewards that can still be redeemed.
+# One reward per segment, from the segment table; "general" is 10% off the whole order (the
+# survey reward, and the basket reward when nothing in the basket counts towards a segment).
 DESCRIPTIONS = {
     segments.ORGANIC_BUYER: "10% off organic produce",
     segments.MEAT_SEAFOOD_LOVER: "10% off the butcher counter",
@@ -60,34 +67,58 @@ def can_earn_reward(order: Order, customer: Customer | None) -> bool:
     return customer is not None and order.customer_id == customer.id and not order.is_guest
 
 
-def reward_for_order(db: Session, order: Order) -> Discount | None:
-    return db.scalar(select(Discount).where(Discount.order_id == order.id))
+def reward_for_order(db: Session, order: Order, source: str) -> Discount | None:
+    return db.scalar(
+        select(Discount).where(Discount.order_id == order.id, Discount.source == source)
+    )
 
 
-def issue_discount(
-    db: Session, customer: Customer, order: Order, amp: AmpIds, now: datetime
+def _new_discount(
+    customer: Customer, order: Order, category: str, source: str, now: datetime
 ) -> Discount:
-    """Idempotent per order: claiming the same order's reward again returns the first one."""
-    existing = reward_for_order(db, order)
-    if existing is not None:
-        return existing
-
-    discount = Discount(
+    # Store-brand and family rewards are a free item and free delivery, not a percentage.
+    no_percent = (segments.STORE_BRAND_BUYER, segments.FAMILY_STOCKER)
+    percent = 0 if category in no_percent else PERCENT_OFF
+    return Discount(
         code=new_code(),
         customer_id=customer.id,
         order_id=order.id,
-        category=segments.GENERAL,
-        percent_off=PERCENT_OFF,
-        source="survey",
+        category=category,
+        percent_off=percent,
+        source=source,
         issued_at=now,
     )
+
+
+def issue_basket_reward(
+    db: Session, customer: Customer, order: Order, amp: AmpIds, now: datetime
+) -> Discount:
+    """The reward for this order's basket. place_order() calls it before its commit, so the
+    order, the reward and Discount Issued commit together; the order runs only once."""
+    category = segments.basket_affinity(segments.as_placed(order))
+    discount = _new_discount(customer, order, category, BASKET, now)
+    db.add(discount)
+    db.flush()  # assigns discount.id for the event
+    enqueue(db, events.discount_issued(discount, customer, amp))
+    return discount
+
+
+def issue_survey_reward(
+    db: Session, customer: Customer, order: Order, amp: AmpIds, now: datetime
+) -> Discount:
+    """10% off for a 5-star rating. Idempotent per order: claiming again returns the first."""
+    existing = reward_for_order(db, order, SURVEY)
+    if existing is not None:
+        return existing
+
+    discount = _new_discount(customer, order, segments.GENERAL, SURVEY, now)
     db.add(discount)
     try:
         db.flush()  # assigns discount.id for the event
     except IntegrityError:
         # A double click: the other request already issued this order's reward.
         db.rollback()
-        return reward_for_order(db, order)
+        return reward_for_order(db, order, SURVEY)
     enqueue(db, events.discount_issued(discount, customer, amp))
     db.commit()
     return discount

@@ -1,20 +1,20 @@
-# Hosted demo on Fly.io
+# Live demo on Fly.io
 
-The same container as local, on one Fly machine with a volume for SQLite. Config: [fly.toml](../fly.toml). Secrets are set with `fly secrets set`, never committed.
+The live demo runs the same Docker container as a local install, on one Fly.io machine, with a storage volume that keeps the SQLite database between restarts. The configuration is in [fly.toml](../fly.toml). Secrets, such as the Amplitude API key, are set with `fly secrets set` and never committed.
 
-## Differences from local
+## How it differs from a local install
 
-| Setting | Demo | Why |
+| Setting | On the demo | Why |
 | --- | --- | --- |
-| `APP_ENV` | `demo` | Every event carries `env: demo`, so demo traffic filters apart in Amplitude |
-| `HTTPS_ONLY` | `true` | The session cookie is `Secure` |
-| `DATABASE_URL` | `sqlite:////data/pantryrun.db` | On the volume, so orders and unsent outbox rows survive restarts |
+| `APP_ENV` | `demo` | Every event carries `env: demo`, so demo traffic can be filtered apart in Amplitude |
+| `HTTPS_ONLY` | `true` | The login cookie is only ever sent over HTTPS |
+| `DATABASE_URL` | `sqlite:////data/pantryrun.db` | Stored on the volume, so orders and unsent events survive restarts |
 
-The app guards every environment: sign-up only accepts `@example.test` addresses, payment only the test card, and the footer says sessions are recorded with typed text hidden.
+The same safeguards apply everywhere: sign-up only accepts `@example.test` addresses, payment only accepts the test card, and the page footer tells visitors that sessions are recorded with typed text hidden.
 
-**One machine:** SQLite is one file on one volume. The machine stops when idle; unsent events wait in the outbox and go out when it starts again.
+**Why one machine:** SQLite is a single file on a single volume, so only one machine can use it. The machine stops when nobody is using the demo; events not yet sent wait in the database and go out when it starts again.
 
-## Deploy
+## Deploying
 
 Once, after `fly auth login`:
 
@@ -24,10 +24,10 @@ fly volumes create pantryrun_data --region iad --size 1 --app pantryrun-demo
 fly secrets set AMPLITUDE_API_KEY=<project API key> SESSION_SECRET=<long random string> --app pantryrun-demo
 ```
 
-Each release: `fly deploy`. If the name is taken, change `app` in `fly.toml`. Every start seeds the catalog and next week's slots, so same-day slots stay full.
+For each new version, run `fly deploy`. If the app name is already taken, change `app` in `fly.toml`. Every start adds the catalog and the next week's delivery slots if they're missing, so today's slots are always full.
 
-## Check it
+## Checking it works
 
 1. `https://pantryrun-demo.fly.dev/health` returns `{"status":"ok"}`.
-2. Sign up as `you@example.test`, order with the test card, answer the survey.
-3. In Amplitude, filter `env = demo`: browser events, `Order Completed` and survey events are there.
+2. Sign up as `you@example.test`, order with the test card, and answer the survey (see [SURVEY.md](SURVEY.md#test-mode-not-published) for how to see it).
+3. In Amplitude, filter on `env = demo`: the browser events, `Order Completed` and the survey events should all be there.

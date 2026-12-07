@@ -25,7 +25,15 @@ The SDK masking level is `medium`, matching the project's privacy setting in Amp
 
 ## Sample rate
 
-**PantryRun: 100% locally, 20% on the hosted demo.** A few dozen simulated sessions a day are far under the Free plan's 10,000 replays a month. The demo is lower because anyone with the link can create sessions. The rate comes from `REPLAY_SAMPLE_RATE`, so it changes without a code change.
+**PantryRun: 100%, locally and on the demo.** Traffic is a few dozen sessions a day, far under the replay quota, and capture simply stops if the quota runs out, so a lower rate would only lose sessions worth watching. The rate is `REPLAY_SAMPLE_RATE` (default `1.0`).
+
+**For a high-traffic customer, start from the replay budget, not a percentage:**
+
+1. **Rate = replays this project can spend ÷ sessions a month.** The quota is shared by every project in the organisation. Example: 45,000 ÷ 3,000,000 sessions = **1.5%**.
+2. **Check the rarest flow that matters.** 1.5% is plenty for broad patterns, but a step only 0.5% of sessions reach gets about 55 replays a week. If that's too few, raise the rate or target that flow.
+3. **Set it in Amplitude's Session Replay settings, not in code.** That rate overrides the SDK's and changes without a deploy, for example during an incident. Amplitude suggests starting near 1% and raising it over a few days.
+4. **Pick how the quota is spent:** a fixed rate for steady traffic; dynamic sampling, which resets the rate daily so the quota lasts the month, for seasonal peaks; or Targeted Replay Capture (a Growth and Enterprise add-on), for example 100% of sessions reaching `/checkout/*` plus 1% of the rest. Targeted capture records only from the moment its condition matches, so trigger it early enough to see what led there.
+5. **Watch it.** Chart `[Amplitude] Replay Captured` against the quota, and bookmark replays used as evidence so retention doesn't delete them.
 
 ## Investigation: the delivery-slot drop-off
 
@@ -39,7 +47,7 @@ The SDK masking level is `medium`, matching the project's privacy setting in Amp
 4. **Taps the greyed same-day slots five times in under three seconds.** Nothing happens; they're full.
 5. No `Delivery Slot Selected`. The session ends there.
 
-**Why:** the page leads with four large same-day slots that are all full but look tappable. The open slots, and the $7.99 fee for carts under $50, are below the fold. Recommendations are in [INVESTIGATION.md](INVESTIGATION.md#recommendations).
+**Why:** the page leads with four large same-day slots that are all full but look tappable. The open slots, and the $7.99 fee for carts under $50, are below the fold. Recommendations are in [INVESTIGATION.md](INVESTIGATION.md#recommendations). The page has since been redesigned (6 December): every day uses the same compact row, so this replay shows the old layout.
 
 **Notes from reviewing replays:**
 

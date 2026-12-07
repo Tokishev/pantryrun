@@ -2,7 +2,9 @@
 saved; outbox.enqueue() saves it in the caller's transaction.
 
 Rules every builder follows:
-- user_id is the loyalty ID (pr_...), never the email or a database row number.
+- user_id is the loyalty ID (pr_...), never the email or a database row number. A guest's
+  order has no user ID: its device ID ties it to the browser, and Amplitude merges it into the
+  profile when that browser joins or logs in.
 - device_id and session_id come from the browser (AmpIds), so events join its profile and session.
 - insert_id is stable for the business fact, so retries can never double count.
 - No email, name, address, phone or card data in any property.
@@ -16,11 +18,11 @@ from app.models import AnalyticsOutbox, Customer, Discount, Order
 IDENTIFY = "$identify"
 
 
-def _row(event_type: str, insert_id: str, customer: Customer, amp: AmpIds, **fields):
+def _row(event_type: str, insert_id: str, customer: Customer | None, amp: AmpIds, **fields):
     return AnalyticsOutbox(
         event_type=event_type,
         insert_id=insert_id,
-        user_id=customer.loyalty_id,
+        user_id=customer.loyalty_id if customer else None,
         device_id=amp.device_id,
         session_id=amp.session_id,
         **fields,
@@ -96,7 +98,9 @@ def segment_profile(customer: Customer, amp: AmpIds, segments, top_affinity: str
 
 
 def discount_issued(discount: Discount, customer: Customer, amp: AmpIds):
-    """Reward measurement: the survey's claim_reward button issued this reward."""
+    """Reward measurement: an order earned a reward. source "basket": every member order,
+    matched to its basket (category). source "survey": the member rated it 5 stars and
+    claimed 10% off."""
     return _row(
         "Discount Issued",
         f"discount-issued-{discount.id}",
@@ -104,6 +108,7 @@ def discount_issued(discount: Discount, customer: Customer, amp: AmpIds):
         amp,
         event_properties={
             "discount_id": discount.id,
+            "order_id": discount.order_id,
             "category": discount.category,
             "percent_off": discount.percent_off,
             "source": discount.source,
@@ -126,9 +131,13 @@ def discount_redeemed(discount: Discount, order: Order, customer: Customer, amp:
     )
 
 
-def order_completed(order: Order, customer: Customer, amp: AmpIds, is_first_order: bool):
-    """Funnel step 5 and the source of truth for revenue."""
+def order_completed(order: Order, customer: Customer | None, amp: AmpIds, is_first_order: bool):
+    """Funnel end and the source of truth for revenue. Members and guests alike."""
     total = order.total_cents / 100
+    if customer is None and amp.device_id is None:
+        # Amplitude needs a user or device ID. A guest whose browser sent none (no JavaScript,
+        # or an ad blocker) still counts, as a device of its own.
+        amp = AmpIds(device_id=f"guest-order-{order.id}", session_id=amp.session_id)
     return _row(
         "Order Completed",
         f"order-completed-{order.id}",
@@ -143,5 +152,6 @@ def order_completed(order: Order, customer: Customer, amp: AmpIds, is_first_orde
             "discount_id": order.discount_id,
             "discount_amount": order.discount_cents / 100,
             "is_first_order": is_first_order,
+            "is_member": customer is not None,
         },
     )

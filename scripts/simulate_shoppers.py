@@ -7,9 +7,10 @@ device IDs, sessions and identity merges behave like separate people.
     make run                                        # in one terminal
     python -m scripts.simulate_shoppers --shoppers 60 --seed 7
 
-All data is fake: @example.test emails, made-up addresses and the public test card.
-Whether a survey appears is up to Amplitude's targeting and limits, so shoppers carry on
-when it doesn't. Run it once a day for a few days so retention charts span several days.
+All data is fake: @example.test emails, and the made-up address and public test card the
+payment page comes pre-filled with.
+Whether the star-rating survey appears is up to Amplitude's targeting, so shoppers carry
+on when it doesn't. Run it once a day for a few days so retention charts span several days.
 """
 
 import argparse
@@ -28,9 +29,15 @@ from playwright.sync_api import TimeoutError as PlaywrightTimeout
 BASE_URL = "http://localhost:8000"  # replaced by --base-url
 PASSWORD = "simulated-shopper-1"  # test value for simulated accounts only
 FAILURE_DIR = Path("simulator-failures")  # screenshots of failed shoppers (git-ignored)
-TEST_CARD = "4242 4242 4242 4242"
-SURVEY_QUESTION = "What should we reward you with"
-SURVEY_WAIT_MS = 10_000  # the survey shows 3 seconds after the confirmation page
+SURVEY_QUESTION = "How was your PantryRun experience"
+SURVEY_WAIT_MS = 10_000  # the survey shows a couple of seconds after the confirmation page
+# How simulated members rate an order (stars -> weight). 5 stars claims 10% off.
+STAR_WEIGHTS = {5: 55, 4: 15, 3: 8, 2: 7, 1: 15}
+ONE_STAR_FEEDBACK = [
+    "Every same-day slot was full.",
+    "The delivery fee was a surprise at checkout.",
+    "It took a while to find an open delivery slot.",
+]
 
 ORGANIC = ["Organic Bananas", "Organic Baby Spinach", "Organic Carrots", "Organic Gala Apples"]
 MEAT = ["Chicken Breast", "Atlantic Salmon Fillet", "Wild Shrimp", "Beef Sirloin Steak"]
@@ -101,27 +108,41 @@ def set_quantities(page: Page, shopper: Shopper, quantity_range: tuple[int, int]
         pause(shopper, 0.2, 0.6)
 
 
-def start_checkout(page: Page, shopper: Shopper, signed_in: bool) -> None:
-    """Cart -> checkout. A new shopper joins PantryRun Perks at the gate."""
+def join(page: Page, shopper: Shopper) -> None:
+    """Follow a "Join PantryRun Perks" link on the page and create an account."""
+    page.locator("main").get_by_role("link", name="Join PantryRun Perks").click()
+    page.locator("input[name=email]").fill(shopper.email)
+    page.locator("input[name=password]").fill(PASSWORD)
+    pause(shopper)
+    page.get_by_role("button", name="Create account").click()
+    page.wait_for_load_state()
+
+
+def start_checkout(page: Page, shopper: Shopper, join_now: bool = False, use_reward=False) -> None:
+    """Cart -> checkout. Guests can check out as they are; a shopper who wants rewards joins
+    from the link on the checkout page. A member with a reward picks it from the Discount
+    code list (rewards never apply on their own)."""
     page.goto(f"{BASE_URL}/cart")
     pause(shopper)
     page.locator("main").get_by_role("link", name="Checkout").click()
     page.wait_for_load_state()
-    if not signed_in:
-        page.locator("main").get_by_role("link", name="Join PantryRun Perks").click()
-        page.locator("input[name=email]").fill(shopper.email)
-        page.locator("input[name=password]").fill(PASSWORD)
-        pause(shopper)
-        page.get_by_role("button", name="Create account").click()
-        page.wait_for_load_state()
+    if join_now:
+        join(page, shopper)
     pause(shopper)
+    codes = page.locator("select[name=discount_id]")
+    if use_reward and codes.count():
+        codes.select_option(index=1)  # index 0 is "No discount"
+        pause(shopper)
+        page.get_by_role("button", name="Apply").click()
+        page.wait_for_load_state()
+        pause(shopper)
     page.get_by_role("link", name="Choose a delivery slot").click()
     page.wait_for_load_state()
 
 
 def tap_full_slots(page: Page, shopper: Shopper, taps: int) -> None:
-    """The planted flaw: same-day slots look tappable but are all full."""
-    full = page.locator(".same-day .slot-full")
+    """Today's slots are always full; some shoppers tap them anyway."""
+    full = page.locator(".day.today .slot-full")
     for _ in range(taps):
         # force=True: the buttons are aria-disabled, so Playwright would wait for them to be
         # enabled forever. A real shopper just taps.
@@ -139,37 +160,43 @@ def choose_open_slot(page: Page, shopper: Shopper) -> None:
 
 
 def pay(page: Page, shopper: Shopper) -> None:
-    page.locator("input[name=delivery_address]").fill(f"{shopper.number} Example Street, Testville")
-    page.locator("input[name=card_number]").fill(TEST_CARD)
-    page.locator("input[name=card_expiry]").fill("12/30")
-    page.locator("input[name=card_cvc]").fill("123")
+    """The form comes pre-filled with a made-up address and a test card: check it, then pay."""
     pause(shopper)
     page.get_by_role("button", name=re.compile("Place order")).click()
     page.wait_for_url(re.compile(r"/orders/\d+"))
 
 
-def answer_survey(page: Page, shopper: Shopper, answer: str) -> bool:
-    """Answer the post-checkout survey if Amplitude shows it. Returns True if a reward was claimed.
+def rate_order(page: Page, shopper: Shopper) -> bool:
+    """Answer the 1-5 star survey if Amplitude shows it. 1 star leaves feedback; 5 stars
+    claims 10% off a later order. Returns True if a reward was claimed.
 
-    The survey is built in the Amplitude UI, so these selectors use its visible text. If its
-    wording or buttons change, update SURVEY_QUESTION and the button names here.
+    The survey is built in the Amplitude UI, so these selectors use its visible text and the
+    Guides and Surveys CSS classes. If its wording changes, update SURVEY_QUESTION and the
+    button names here.
     """
     try:
         page.get_by_text(SURVEY_QUESTION).wait_for(timeout=SURVEY_WAIT_MS)
     except PlaywrightTimeout:
-        return False  # not shown: holdout, frequency limit, or not set up yet
+        return False  # not shown: a guest, the holdout, or not published yet
+    stars = shopper.rng.choices(list(STAR_WEIGHTS), weights=list(STAR_WEIGHTS.values()))[0]
     pause(shopper)
     try:
-        page.get_by_text(answer, exact=False).first.click()
-        for label in ("Submit", "Next", "Continue"):
-            button = page.get_by_role("button", name=label)
-            if button.count():
-                button.first.click()
-                break
-        claim = page.get_by_role("button", name=re.compile("reward|claim", re.IGNORECASE))
-        claim.first.click(timeout=5_000)
-        page.locator(".toast").wait_for(timeout=5_000)
-        return True
+        rating = page.locator(".amplitude-engagement-rating__stars")
+        rating.locator("button, [role=radio], input, label").nth(stars - 1).click()
+        pause(shopper, 0.3, 0.8)
+        page.get_by_role("button", name="Submit").click()
+        if stars == 1:
+            box = page.locator(".amplitude-engagement-text-input, textarea").first
+            box.fill(shopper.rng.choice(ONE_STAR_FEEDBACK), timeout=5_000)
+            pause(shopper)
+            page.get_by_role("button", name="Send").click()
+            return False
+        if stars == 5:
+            page.get_by_role("button", name="Claim 10% off").click(timeout=5_000)
+            page.get_by_text("Thanks for the 5 stars").wait_for(timeout=10_000)  # page reloads
+            return True
+        page.get_by_role("button", name="Done").click(timeout=5_000)
+        return False
     except PlaywrightTimeout:
         return False
 
@@ -187,45 +214,48 @@ def flush_analytics(page: Page) -> None:
 
 
 def organic_regular(page: Page, shopper: Shopper) -> str:
+    """Joins at checkout and rates the order; after 5 stars, comes back to use the 10%."""
     for name in shopper.rng.sample(ORGANIC, 3):
         search_and_add(page, shopper, "organic", name)
-    start_checkout(page, shopper, signed_in=False)
+    start_checkout(page, shopper, join_now=True)
     choose_open_slot(page, shopper)
     pay(page, shopper)
-    claimed = answer_survey(page, shopper, "Organic and fresh produce")
-    if claimed:  # returns with the discount
-        page.goto(f"{BASE_URL}/")
-        pause(shopper, 1, 2)
-        search_and_add(page, shopper, "organic", shopper.rng.choice(ORGANIC))
-        start_checkout(page, shopper, signed_in=True)
-        choose_open_slot(page, shopper)
-        pay(page, shopper)
-        return "ordered, claimed reward, came back and redeemed"
-    return "ordered (no survey)"
+    if not rate_order(page, shopper):
+        return "joined at checkout, ordered, no reward (no survey or under 5 stars)"
+    page.goto(f"{BASE_URL}/")
+    pause(shopper, 1, 2)
+    search_and_add(page, shopper, "organic", shopper.rng.choice(ORGANIC))
+    start_checkout(page, shopper, use_reward=True)
+    choose_open_slot(page, shopper)
+    pay(page, shopper)
+    rate_order(page, shopper)
+    return "joined at checkout, 5 stars, came back and used the 10%"
 
 
 def butcher_counter(page: Page, shopper: Shopper) -> str:
+    """Orders as a guest, joins from the confirmation page (the order joins their profile),
+    then orders again as a member and rates it."""
     for name in shopper.rng.sample(MEAT, 2):
         search_and_add(page, shopper, name.split()[-1].lower(), name)
-    start_checkout(page, shopper, signed_in=False)
+    start_checkout(page, shopper)
     choose_open_slot(page, shopper)
     pay(page, shopper)
-    claimed = answer_survey(page, shopper, "Meat and seafood")
-    if claimed and shopper.rng.random() < 0.5:  # sometimes redeems
-        search_and_add(page, shopper, "salmon", "Atlantic Salmon Fillet")
-        start_checkout(page, shopper, signed_in=True)
-        choose_open_slot(page, shopper)
-        pay(page, shopper)
-        return "ordered, claimed reward, redeemed"
-    return "ordered, claimed reward" if claimed else "ordered (no survey)"
+    pause(shopper, 1, 2)
+    join(page, shopper)  # back on the same confirmation page, now as a member
+    search_and_add(page, shopper, "salmon", "Atlantic Salmon Fillet")
+    start_checkout(page, shopper)
+    choose_open_slot(page, shopper)
+    pay(page, shopper)
+    claimed = rate_order(page, shopper)
+    return "guest order, joined after it, ordered again" + (", 5 stars" if claimed else "")
 
 
 def slot_frustrated(page: Page, shopper: Shopper) -> str:
     search_and_add(page, shopper, "sourdough", "Sourdough Loaf")
     browse_and_add(page, shopper, shopper.rng.choice(BROWSE_CATEGORIES))
-    start_checkout(page, shopper, signed_in=False)
+    start_checkout(page, shopper)  # as a guest
     tap_full_slots(page, shopper, shopper.rng.randint(3, 6))
-    page.mouse.wheel(0, 1200)  # scrolls, sees the fee at the bottom
+    page.mouse.wheel(0, 1200)  # scrolls through the later days and the fee
     pause(shopper, 1.5, 3)
     page.mouse.wheel(0, -1200)
     pause(shopper, 0.5, 1.5)
@@ -233,18 +263,22 @@ def slot_frustrated(page: Page, shopper: Shopper) -> str:
 
 
 def family_stock_up(page: Page, shopper: Shopper) -> str:
+    """A big basket. About half join at checkout; the rest order as guests and never join."""
     for name in shopper.rng.sample(ESSENTIALS, 4):
         search_and_add(page, shopper, name.split()[-1].lower(), name)
     set_quantities(page, shopper, (5, 7))  # 20+ units
-    start_checkout(page, shopper, signed_in=False)
+    joins = shopper.rng.random() < 0.5
+    start_checkout(page, shopper, join_now=joins)
     choose_open_slot(page, shopper)
     pay(page, shopper)
-    claimed = answer_survey(page, shopper, "Bigger family shops")
-    return "big order, claimed reward" if claimed else "big order (no survey)"
+    if not joins:
+        return "big order as a guest"
+    claimed = rate_order(page, shopper)
+    return "joined, big order" + (", 5 stars" if claimed else "")
 
 
 def browser_only(page: Page, shopper: Shopper) -> str:
-    """Browser-only shoppers search, look around and add to cart; they never sign up."""
+    """Browser-only shoppers search, look around and add to cart; they never check out."""
     term, name = shopper.rng.choice(
         [("apples", "Organic Gala Apples"), ("coffee", "Ground Coffee"), ("tofu", "Firm Tofu")]
     )
@@ -252,7 +286,7 @@ def browser_only(page: Page, shopper: Shopper) -> str:
     browse_and_add(page, shopper, shopper.rng.choice(BROWSE_CATEGORIES))
     page.goto(f"{BASE_URL}/cart")
     pause(shopper, 1, 2)
-    return "browsed and added to cart, never signed up"
+    return "browsed and added to cart, never checked out"
 
 
 RUN = {

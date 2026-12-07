@@ -69,7 +69,8 @@ def test_segment_identify_is_sent_before_order_completed(session, ready):
     order_now(session, customer, slot)
 
     types = [row.event_type for row in outbox(session)]
-    assert types == ["$identify", "Order Completed"]  # 2 salmon: no segment change yet
+    # 2 salmon: no segment change yet. The basket reward is issued with the order.
+    assert types == ["$identify", "Order Completed", "Discount Issued"]
     identify = outbox(session)[0]
     assert identify.user_properties["set"]["orders_30d"] == 1  # counts this order
 

@@ -28,7 +28,9 @@
     </form>
     <nav>
       <a href="/products">Shop</a>
-      <a href="/cart">Cart</a>
+      <a href="/cart" class="cart-link">Cart
+        <span class="cart-count{% if cart_bumped %} bump{% endif %}" aria-label="{{ cart_count }} items in cart">{{ cart_count }}</span>
+      </a>
       {% if request.session.get("customer_id") %}
         <a href="/rewards">My Rewards</a>
         <form method="post" action="/logout" class="inline">

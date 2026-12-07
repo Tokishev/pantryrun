@@ -1,4 +1,9 @@
-"""PantryRun Perks accounts: sign up, log in, log out."""
+"""PantryRun Perks accounts: sign up, log in, log out.
+
+Joining or logging in also takes over the orders this browser placed as a guest, so they
+count for the member's segments. In Amplitude, the same browser's device ID already ties
+those orders to the new profile.
+"""
 
 from typing import Annotated
 
@@ -19,8 +24,10 @@ from app.auth import (
     validate_signup,
 )
 from app.db import DbSession
-from app.models import Customer, Discount
+from app.models import Customer, Discount, utcnow
 from app.services.discounts import describe
+from app.services.orders import attach_guest_orders
+from app.services.segments import refresh_segments
 from app.templating import render
 
 router = APIRouter()
@@ -50,7 +57,13 @@ def signup(
         )
 
     customer = create_customer(db, email, password)
-    source = "checkout" if safe_next(next).startswith("/checkout") else "header"
+    attached = attach_guest_orders(db, customer, request.session.pop("guest_order_ids", []))
+    # Where they joined: at checkout, after a guest order, or from the header.
+    source = "header"
+    if safe_next(next).startswith("/checkout"):
+        source = "checkout"
+    elif safe_next(next).startswith("/orders/"):
+        source = "order_confirmation"
     # The account and its analytics events commit together.
     enqueue(
         db,
@@ -58,6 +71,8 @@ def signup(
         events.loyalty_account_created(customer, amp, signup_source=source),
     )
     db.commit()
+    if attached:
+        refresh_segments(db, customer, amp, utcnow(), after_order=True)
     log_in(request, customer)
     # 303 turns the POST into a GET, so refreshing the next page can't resubmit the form.
     return RedirectResponse(safe_next(next), status_code=303)
@@ -85,8 +100,11 @@ def login(
             request, "login.html", status_code=400, next=safe_next(next), error=error, email=email
         )
 
+    attached = attach_guest_orders(db, customer, request.session.pop("guest_order_ids", []))
     enqueue(db, events.signed_in(customer, amp))
     db.commit()
+    if attached:
+        refresh_segments(db, customer, amp, utcnow(), after_order=True)
     log_in(request, customer)
     return RedirectResponse(safe_next(next), status_code=303)
 

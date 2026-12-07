@@ -43,12 +43,17 @@ nav a { color: var(--ink); text-decoration: none; font-weight: 500; }
 nav a:hover { color: var(--green); }
 nav a[href="/signup"] { background: var(--green); color: #fff; padding: 0.4rem 0.9rem; border-radius: 999px; }
 nav a[href="/signup"]:hover { background: var(--green-dark); color: #fff; }
+/* Cart badge: total units in the cart, beside the Cart link. "bump" pops it after an add. */
+.cart-link { display: inline-flex; align-items: center; gap: 0.35rem; }
+.cart-count { min-width: 1.4rem; height: 1.4rem; padding: 0 0.4rem; border-radius: 999px; background: var(--green); color: #fff; font-size: 0.75rem; font-weight: 700; display: inline-flex; align-items: center; justify-content: center; }
+.cart-count.bump { animation: cart-pop 0.45s ease-out; }
+@keyframes cart-pop { 0% { transform: scale(1); } 40% { transform: scale(1.45); } 100% { transform: scale(1); } }
 .site-footer { text-align: center; color: var(--muted); font-size: 0.85rem; padding: 2rem 1rem; border-top: 1px solid var(--line); background: var(--surface); }
 
 /* --- Forms and buttons ------------------------------------------------------------------- */
 
-input, button { font: inherit; }
-input[type="text"], input[type="email"], input[type="password"], input[type="search"], input[type="number"] {
+input, button, select { font: inherit; }
+input[type="text"], input[type="email"], input[type="password"], input[type="search"], input[type="number"], select {
   padding: 0.6rem 0.75rem; border: 1px solid var(--grey); border-radius: 8px; background: var(--surface);
 }
 input:focus-visible, button:focus-visible, a:focus-visible { outline: 3px solid rgb(31 122 77 / 0.35); outline-offset: 1px; }
@@ -59,6 +64,8 @@ button, .button {
   transition: background 0.15s;
 }
 button:hover, .button:hover { background: var(--green-dark); }
+button.secondary { background: var(--surface); color: var(--green); border: 2px solid var(--green); padding: 0.55rem 1.1rem; }
+button.secondary:hover { background: var(--green-soft); }
 button.link { background: none; color: var(--green); padding: 0; font-weight: 500; text-decoration: underline; }
 .inline { display: inline; }
 .stack { display: grid; gap: 1rem; max-width: 30rem; }
@@ -71,7 +78,12 @@ main > .stack { background: var(--surface); padding: 1.75rem; border-radius: var
 
 .flash { background: var(--green-soft); color: var(--green-dark); padding: 0.75rem 1rem; border-radius: 8px; }
 .error { background: var(--red-soft); color: #8a1f17; padding: 0.75rem 1rem; border-radius: 8px; }
-.hint { color: var(--muted); font-size: 0.9rem; }
+.hint, .note { color: var(--muted); font-size: 0.9rem; }
+
+/* Checkout review: the discount code drop-down. */
+.discount-picker { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; margin: 1rem 0; }
+.discount-picker label { font-weight: 600; }
+.discount-picker select { min-width: 18rem; }
 
 /* --- Home -------------------------------------------------------------------------------- */
 
@@ -136,23 +148,24 @@ main > .stack { background: var(--surface); padding: 1.75rem; border-radius: var
 .steps .current { color: var(--ink); font-weight: 700; border-color: var(--green); }
 .steps .current::before { background: var(--green); color: #fff; }
 
-/* Delivery slots. The same-day block is deliberately tall: it pushes open slots below the fold. */
-.same-day { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1.5rem; margin-bottom: 2rem; }
-.slot-stack { display: grid; gap: 1rem; }
-.slot { background: var(--surface); color: var(--ink); border: 2px solid var(--green); }
+/* Delivery slots: one card per day, four equal windows per row. */
+.day { background: var(--surface); border-radius: var(--radius); box-shadow: var(--shadow); padding: 1rem 1.25rem 1.25rem; margin-bottom: 1rem; }
+.day h2 { font-size: 1.05rem; margin: 0 0 0.75rem; }
+.slot-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 0.6rem; }
+.slot-grid form { display: contents; }
+.slot { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 0.15rem; padding: 0.7rem 0.5rem; background: var(--surface); color: var(--ink); border: 2px solid var(--green); }
 .slot:hover { background: var(--green-soft); }
-.slot-stack .slot { display: flex; justify-content: space-between; padding: 2.25rem 1.5rem; font-size: 1.2rem; }
+.slot-status { font-size: 0.75rem; font-weight: 500; color: var(--green-dark); }
 .slot-full, .slot-full:hover { background: #eceeed; color: #9aa29e; border-color: var(--grey); cursor: not-allowed; }
-.slot-row { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.later-day { margin-bottom: 1.5rem; }
+.slot-full .slot-status { color: #9aa29e; }
 .fee-note { color: var(--muted); border-top: 1px solid var(--line); padding-top: 1rem; }
 
 .card { border: 1px solid var(--line); border-radius: var(--radius); padding: 1.1rem; display: grid; gap: 0.75rem; background: var(--surface); }
 .rewards { list-style: none; padding: 0; display: grid; gap: 0.75rem; max-width: 40rem; }
 .rewards li { background: var(--surface); padding: 1rem 1.25rem; border-radius: var(--radius); box-shadow: var(--shadow); border-left: 4px solid var(--green); }
-.toast { position: fixed; bottom: 1.5rem; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 0.9rem 1.3rem; border-radius: 10px; box-shadow: var(--shadow); z-index: 1000; }
 
 @media (max-width: 640px) {
+  .slot-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .hero { padding: 2rem 1.25rem; }
   .hero h1 { font-size: 1.8rem; }
   nav { margin-left: 0; flex-wrap: wrap; }

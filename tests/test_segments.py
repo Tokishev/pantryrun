@@ -275,4 +275,9 @@ def test_checkout_scores_segments_in_the_order_transaction(client, session):
     session.expire_all()
     names = {row.segment for row in session.scalars(select(CustomerSegment))}
     assert names == {ORGANIC_BUYER, PLANT_BASED}
-    assert outbox_types(session)[-3:] == ["$identify", "Order Completed", "Segments Updated"]
+    assert outbox_types(session)[-4:] == [
+        "$identify",
+        "Order Completed",
+        "Discount Issued",  # the order's basket reward
+        "Segments Updated",
+    ]

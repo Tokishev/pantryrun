@@ -37,4 +37,6 @@ def render(request: Request, name: str, status_code: int = 200, **context):
     context["flash"] = request.session.pop("flash", None)  # shown once, then gone
     # True only on the first page after logout, so analytics.js resets identity exactly once.
     context["logged_out"] = request.session.pop("logged_out", False)
+    context["cart_count"] = request.session.get("cart_count", 0)
+    context["cart_bumped"] = request.session.pop("cart_bumped", False)
     return templates.TemplateResponse(request, name, context, status_code=status_code)

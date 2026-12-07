@@ -1,7 +1,7 @@
 """Loads the product catalog and the next week of delivery slots.
 
 Safe to run again: it only adds what is missing. Run it daily before simulating shoppers,
-because today's slots are always fully booked (the planted same-day flaw from the plan).
+because today's slots are always fully booked (same-day delivery is always sold out).
 """
 
 from datetime import date, timedelta

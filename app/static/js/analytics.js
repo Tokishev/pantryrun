@@ -3,8 +3,9 @@
  *
  * base.html loads Amplitude's Unified Script and the Guides and Surveys script first (no async),
  * then this file. This file adds the plugins, initialises the SDK exactly once, keeps identity
- * in sync with the server, hands device and session IDs to the server, and tracks the five
- * browser events. Pages only supply data through data-amp-* attributes.
+ * in sync with the server, hands device and session IDs to the server, tracks the seven
+ * browser events, and claims the survey's 5-star reward. Pages only supply data through
+ * data-amp-* attributes.
  *
  * Every call here was checked against Amplitude's docs:
  *   Unified Script snippet  https://amplitude.com/docs/get-started/install-with-snippet
@@ -16,11 +17,12 @@
 (function () {
   "use strict";
 
-  // The six browser events. To add one: one line here, plus data-amp-* attributes on the page.
+  // The seven browser events. To add one: one line here, plus data-amp-* attributes on the page.
   // Page events fire when a page with data-amp-page="<key>" is arrived at (see below).
   const PAGE_EVENTS = {
     "search-results": "Product Searched",
     "product-list": "Product List Viewed",
+    "delivery-options": "Delivery Options Viewed",
     "order-confirmation": "Order Confirmation Viewed",
   };
   // Click events fire when a link with data-amp-click="<key>" is clicked.
@@ -109,19 +111,6 @@
     input.value = value;
   }
 
-  // For fetch calls: CSRF token plus device and session headers.
-  window.pantryrunPost = function (url) {
-    const ids = ampIds();
-    return fetch(url, {
-      method: "POST",
-      headers: {
-        "X-CSRF-Token": document.body.dataset.csrfToken,
-        "X-Amp-Device-Id": ids.deviceId,
-        "X-Amp-Session-Id": ids.sessionId,
-      },
-    });
-  };
-
   // --- 3. Events ---------------------------------------------------------------------------
 
   function propsOf(element) {
@@ -176,41 +165,29 @@
     amplitude.flush();
   });
 
-  // --- 4. Survey reward callback -------------------------------------------------------------
-  // The survey's thank-you button uses the "Run callback" action named claim_reward.
+  // --- 4. The survey's 5-star reward ---------------------------------------------------------
+  // In the survey, the 5-star step's "Claim 10% off" button runs the callback claim_reward
+  // (Guides and Surveys SDK: addCallback). It asks the server to issue this order's reward,
+  // then reloads the page, which shows the code. The reload doesn't repeat the page event.
 
   window.engagement.addCallback("claim_reward", function () {
-    window
-      .pantryrunPost("/api/rewards/claim")
-      .then(function (response) {
-        return response.ok ? response.json() : Promise.reject(response.status);
-      })
-      .then(function (reward) {
-        // One reward per member per 30 days: a repeat claim returns the same reward,
-        // which may already have been used on an order.
-        if (reward.used) {
-          showToast(
-            "You've already used this month's reward. You can earn a new one 30 days after it was issued.",
-          );
-        } else {
-          showToast(
-            `Your reward is ready: ${reward.description} on your next order. Code: ${reward.code}`,
-          );
-        }
-      })
-      .catch(function () {
-        showToast("We couldn't add your reward. Please try again later.");
-      });
+    const page = document.querySelector('[data-amp-page="order-confirmation"]');
+    const orderId = page && propsOf(page).order_id;
+    if (!orderId) {
+      return;
+    }
+    const ids = ampIds();
+    fetch(`/orders/${orderId}/reward`, {
+      method: "POST",
+      headers: {
+        "X-CSRF-Token": document.body.dataset.csrfToken,
+        "X-Amp-Device-Id": ids.deviceId,
+        "X-Amp-Session-Id": ids.sessionId,
+      },
+    }).then(function (response) {
+      if (response.ok) {
+        location.reload();
+      }
+    });
   });
-
-  function showToast(message) {
-    const toast = document.createElement("div");
-    toast.className = "toast amp-mask"; // the message contains a usable code
-    toast.setAttribute("role", "status");
-    toast.textContent = message;
-    document.body.appendChild(toast);
-    setTimeout(function () {
-      toast.remove();
-    }, 8000);
-  }
 })();

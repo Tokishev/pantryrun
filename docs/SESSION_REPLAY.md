@@ -37,17 +37,17 @@ The SDK's masking level is `medium`, matching the project's privacy setting in A
 
 ## Investigation: the delivery-slot drop-off
 
-**Where:** the biggest drop in the main funnel is between Checkout Started and Delivery Slot Selected ([current numbers](INVESTIGATION.md#1-drop-off-and-loyalty-onboarding)). When this replay was chosen, on 3 December 2026, 18 of 55 shoppers (33%) had left at that step.
+**Where:** the biggest drop in the main funnel is between Checkout Started and Delivery Slot Selected ([current numbers](INVESTIGATION.md#1-drop-off-and-loyalty-onboarding)), and shoppers who leave there leave on the slot page itself.
 
-**Replay:** [shopper pr_674f1ab10c6f, 3 Dec 2026, 21:26 UTC](https://app.amplitude.com/analytics/morning-waterfall-820600/session-replay/project/922127/search/replay?sessionReplayId=773f5fd8-c6e2-426e-bff8-37f3db4f9b45%2F1796333211329), 10 seconds.
+**Replay:** [shopper pr_ef005f38b184, 6 Dec 2026, 12:53 UTC](https://app.amplitude.com/analytics/morning-waterfall-820600/session-replay/project/922127/search/replay?sessionReplayId=15558b52-9159-42eb-aa3d-3f881505f5db%2F1796561599893), 10 seconds, on the redesigned slot page.
 
-1. Anonymous: searches "sourdough", adds a Sourdough Loaf, browses Bakery, adds organic bread.
-2. Joins PantryRun Perks at checkout; email and password show as `****`. `Loyalty Account Created` arrives from the server in the same session, and every later event carries the user ID.
-3. `Checkout Started` with a $10.48 cart, then the delivery page.
-4. **Taps the greyed same-day slots five times in under three seconds.** Nothing happens; they're full.
+1. Anonymous: searches "sourdough", adds a Sourdough Loaf, browses Bakery, adds a store-brand loaf.
+2. `Checkout Started` with an $8.98 cart, then joins PantryRun Perks at checkout; email and password show as `****`. `Loyalty Account Created` arrives from the server in the same session, and every later event carries the user ID.
+3. The delivery page opens. `Delivery Options Viewed` records `same_day_available` = false and a $7.99 delivery fee.
+4. **Taps today's full slots three times.** Nothing happens; they're full. Tomorrow's open slots are on the same screen, just below.
 5. No `Delivery Slot Selected`. The session ends there.
 
-**Why:** the page led with four large same-day slots that were all full but looked tappable. The open slots, and the $7.99 fee for carts under $50, were below the first screen. Recommendations are in [INVESTIGATION.md](INVESTIGATION.md#recommendations). The page was redesigned on 6 December so every day uses the same compact row; this replay shows the old layout.
+**Why:** the redesign put every day in the same compact row, so the open slots are now in plain sight, and this shopper still left. They wanted same-day delivery, and the page only tells them it's fully booked once they get there. The $7.99 fee, almost as much as the $8.98 cart, is in a note at the bottom of the page. This shopper is one of the simulator's scripted types, so the replay shows how to investigate, not how real shoppers behave. Recommendations are in [INVESTIGATION.md](INVESTIGATION.md#recommendations).
 
 **Notes from reviewing replays:**
 

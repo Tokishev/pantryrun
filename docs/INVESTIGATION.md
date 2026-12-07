@@ -40,7 +40,7 @@ A supporting chart, [Delivery page: do shoppers pick a slot?](https://app.amplit
 
 ### Why: the replay
 
-In one replay, a shopper who browsed anonymously and joined at checkout reached the delivery page, tapped the full same-day slots five times in three seconds, and left. The open slots and the delivery fee were further down the page, out of sight. The full walkthrough is in [SESSION_REPLAY.md](SESSION_REPLAY.md#investigation-the-delivery-slot-drop-off).
+In one replay on the redesigned slot page, a shopper who browsed anonymously and joined at checkout reached the delivery page, tapped today's full slots three times, and left, even though tomorrow's open slots were on the same screen. They wanted same-day delivery and only found out it was fully booked on the slot page. The full walkthrough is in [SESSION_REPLAY.md](SESSION_REPLAY.md#investigation-the-delivery-slot-drop-off).
 
 ## 2. Post-order rewards and retention
 
@@ -64,7 +64,7 @@ The holdout is only a handful of simulated members, so any difference would illu
 
 ## Recommendations
 
-1. **Lead with the next open slot,** and shrink same-day when it's fully booked. Partly done: every day, today included, now uses the same compact row, so open slots are no longer out of sight.
+1. **Say when same-day is fully booked before the slot page,** for example in the cart, and lead with the next open slot. The redesign, which puts every day in the same compact row, keeps open slots in sight, but the replay shows a shopper who wanted same-day leaving anyway.
 2. **Show the delivery fee in the cart**, before checkout, so it isn't a surprise on the slot page.
 3. **Set an alert on the slot page's conversion** (Delivery Options Viewed → Delivery Slot Selected), so a capacity problem shows up within a day.
 4. **Publish the survey** once the plan allows, then compare repeat orders with the holdout's after 30 days, before deciding whether the 10% pays for itself.

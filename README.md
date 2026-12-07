@@ -73,7 +73,7 @@ The server also keeps six properties up to date on each member's profile: `loyal
 | --- | --- |
 | Dashboard | [Checkout drop-off and reward impact](https://app.amplitude.com/analytics/morning-waterfall-820600/dashboard/a1mzz870) |
 | Survey | [Post-order star rating](https://app.amplitude.com/guides-surveys/morning-waterfall-820600/surveys/922127/114453) (in test mode, see below) |
-| Session replay | [A shopper leaving at the delivery slot step](https://app.amplitude.com/analytics/morning-waterfall-820600/session-replay/project/922127/search/replay?sessionReplayId=773f5fd8-c6e2-426e-bff8-37f3db4f9b45%2F1796333211329) |
+| Session replay | [A shopper leaving at the delivery slot step](https://app.amplitude.com/analytics/morning-waterfall-820600/session-replay/project/922127/search/replay?sessionReplayId=15558b52-9159-42eb-aa3d-3f881505f5db%2F1796561599893) |
 
 **Finding:** the biggest drop-off is at the delivery slot step. 28% of shoppers who start checkout never choose a slot, because every same-day slot is fully booked and shoppers who wanted same-day delivery leave. The details and recommendations are in [INVESTIGATION.md](docs/INVESTIGATION.md).
 

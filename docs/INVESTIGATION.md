@@ -18,7 +18,7 @@ Answered on the [Amplitude dashboard](https://app.amplitude.com/analytics/mornin
 
 Runs on 3, 4 and 6 December, plus manual test orders locally and on the hosted demo. `env` on every event tells local and demo traffic apart.
 
-The dashboard has three sections, followed here in order: drop-off and loyalty onboarding (charts 1-2), post-order rewards and retention (charts 3-5), and loyalty segments (chart 6).
+The dashboard has three sections, followed here in order: drop-off and loyalty onboarding (charts 1-2), post-order rewards and retention (charts 3-5), and shopper loyalty and personas (chart 6).
 
 ## 1. Drop-off and loyalty onboarding
 
@@ -58,7 +58,7 @@ Measured as planned in [SURVEY.md](SURVEY.md#how-we-measure-it).
 
 The holdout is a handful of simulated members, so any difference would illustrate the method, not prove it. With real traffic, read chart 5 after a full 30-day reward cycle.
 
-## 3. Loyalty segments
+## 3. Shopper loyalty and personas
 
 **Chart 6:** members who held each segment in the last 30 days, under the rules in [SEGMENTS.md](SEGMENTS.md). Organic buyer 41, store-brand buyer 29, family stocker 25, plant-based 24, meat and seafood lover 15. A member can hold several. Meat and seafood is lowest because it needs meat or seafood in two separate orders.
 

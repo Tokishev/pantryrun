@@ -18,10 +18,12 @@ segments:
 
 test:
 	uv run ruff check .
+	uv run ruff format --check .
 	uv run pytest
 
 lint:
 	uv run ruff check .
+	uv run ruff format --check .
 
 simulate:
 	uv run python -m scripts.simulate_shoppers --shoppers 60 --seed 7

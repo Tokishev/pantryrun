@@ -71,6 +71,6 @@ Set from the server with Identify.
 
 ## Tracked by Amplitude, not in this plan
 
-- **Autocapture:** `[Amplitude] Start Session`, `End Session` and `Page Viewed` only. Clicks, forms, attribution, frustration, network and web vitals are off in code.
+- **Autocapture:** `[Amplitude] Start Session`, `End Session` and `Page Viewed` only. Clicks, forms, attribution, frustration, network and web vitals are off in code, and the project's remote Autocapture settings are left on Default so the code decides. A few dozen `[Amplitude] Element Clicked` and form events still appear, from scripts outside the app (such as browser extensions); they aren't part of the plan.
 - **Guides and Surveys:** `[Guides-Surveys] …` events. `Survey Submitted` fires once per answer: the stars are in `Survey Response Number` (filter on the star question's `Question UUID`), the 1-star feedback in `Survey Response String`. Not duplicated. `Discount Declined` (retired 6 December 2026) is kept in Amplitude for older data.
 - **Session Replay:** `[Amplitude] Replay Captured`, and `[Amplitude] Session Replay ID` on events.

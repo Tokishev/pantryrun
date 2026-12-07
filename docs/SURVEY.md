@@ -2,7 +2,7 @@
 
 [Survey 114453](https://app.amplitude.com/guides-surveys/morning-waterfall-820600/surveys/922127/114453). After an order, PantryRun Perks members rate their experience from 1 to 5 stars. 1 star asks what went wrong; 5 stars offers 10% off their next order, on top of the basket reward every member order earns.
 
-It replaces [survey 114262](https://app.amplitude.com/guides-surveys/morning-waterfall-820600/surveys/922127/114262) (6 December 2026), which asked which reward they wanted. That was more logic than the question needed. Amplitude doesn't allow a survey's questions to change once it has responses, so the rating is a new survey.
+It replaced an earlier survey that asked which reward members wanted ([114262](https://app.amplitude.com/guides-surveys/morning-waterfall-820600/surveys/922127/114262), archived). Amplitude doesn't allow a survey's questions to change once it has responses, so the rating is a new survey.
 
 **Why after checkout:** the order has just happened, so the rating is about this experience, not a memory of it. Unhappy shoppers say why while it's fresh; happy ones get a reason to come back.
 
@@ -55,7 +55,7 @@ All from events already tracked, per user.
 The content, trigger, audience, page, frequency and the claim (step 4's "Claim 10% off" runs the callback `claim_reward`, then completes the survey) were set through Amplitude's API. Two things can only be done in the Amplitude UI:
 
 1. **The branching on Submit (step 1):** Evaluate conditional logic. If the rating = 1, go to step 2; if the rating = 5, go to step 4; otherwise, go to step 3. Done 6 December 2026.
-2. **Publishing.** Not done: see below. Survey 114262 was unpublished and archived on 6 December 2026.
+2. **Publishing.** Not done: see below.
 
 **Charting the answers:** each answer is its own `Survey Submitted` event, the hidden `order_id` included, so rating charts filter on the star question (`[Guides-Surveys] Question UUID` = `90d990b0-0ed9-4eae-a3b4-fb0b1b76c40f`) and read the stars from `[Guides-Surveys] Survey Response Number`.
 
@@ -74,3 +74,7 @@ To show it in a new browser:
 Logging out calls `amplitude.reset()`, which gives the browser a new device ID, so it stops being a tester; add the new ID. Responses from test mode are marked `[Guides-Surveys] Is From Test Mode`.
 
 To go live: upgrade the plan, then **Publish** in the survey editor. Nothing else changes.
+
+## Load timing
+
+The project's Guides and Surveys script starts itself after 500 ms unless the analytics plugin in `analytics.js` starts it first. On a very slow connection it could start without the analytics link, so the survey wouldn't see `Order Confirmation Viewed`. Check this first if the survey ever fails to trigger.

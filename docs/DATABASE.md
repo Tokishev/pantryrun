@@ -120,7 +120,7 @@ erDiagram
 - **Money is whole cents** (`price_cents`, `total_cents`), so totals never pick up rounding errors. Only `analytics_outbox.revenue` is dollars, because that's what Amplitude expects.
 - **Times are UTC** without a timezone attached, because SQLite stores none.
 - **Foreign keys are enforced** and **WAL mode** is on, so pages can read while the event sender writes. Both are set on every connection in `app/db.py`.
-- **No migrations.** Missing tables are created on startup. After changing a model, delete `pantryrun.db` and run `make seed`.
+- **No migration tool.** Missing tables are created on startup, and `upgrade()` in `app/db.py` reshapes tables an earlier version made (tested in `tests/test_db_upgrade.py`). For a local throwaway database it's simpler to delete `pantryrun.db` and run `make seed`.
 
 ## Looking inside
 
